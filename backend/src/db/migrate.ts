@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Database } from './types.js';
 import { createPgDatabase } from './database.js';
+import { PgliteDatabase } from './pgliteDatabase.js';
 import { config } from '../config.js';
 import { logger } from '../utils/logger.js';
 
@@ -42,11 +43,15 @@ export async function runMigrations(db: Database): Promise<string[]> {
 // CLI execution: `npm run migrate`
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
 if (isMain) {
-  if (!config.databaseUrl) {
-    console.error('ERROR: DATABASE_URL is required to run migrations.');
+  let db: Database;
+  if (config.databaseUrl) {
+    db = createPgDatabase(config.databaseUrl, config.databaseSsl);
+  } else if (config.nodeEnv !== 'production') {
+    db = new PgliteDatabase(path.resolve('./.pglite_data'));
+  } else {
+    console.error('ERROR: DATABASE_URL is required to run migrations in production.');
     process.exit(1);
   }
-  const db = createPgDatabase(config.databaseUrl, config.databaseSsl);
   try {
     const applied = await runMigrations(db);
     logger.info('Database migrations complete', { newlyApplied: applied });
