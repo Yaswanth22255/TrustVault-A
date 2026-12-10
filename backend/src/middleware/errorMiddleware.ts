@@ -1,8 +1,45 @@
 import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { ZodError } from 'zod';
-import { AppError, PayloadTooLargeError } from '../utils/errors.js';
+import { AppError, ConflictError, PayloadTooLargeError } from '../utils/errors.js';
 import { logger } from '../utils/logger.js';
+
+interface PgErrorShape {
+  code?: string;
+  constraint?: string;
+  message?: string;
+}
+
+function extractPgUniqueViolation(err: unknown): PgErrorShape | null {
+  const candidates = [err, (err as { cause?: unknown } | null | undefined)?.cause];
+  for (const candidate of candidates) {
+    if (candidate && typeof candidate === 'object') {
+      const rec = candidate as { code?: unknown; constraint?: unknown; message?: unknown };
+      if (rec.code === '23505') {
+        return {
+          code: '23505',
+          constraint: typeof rec.constraint === 'string' ? rec.constraint : undefined,
+          message: typeof rec.message === 'string' ? rec.message : undefined,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function mapUniqueViolationToConflict(pgErr: PgErrorShape): ConflictError {
+  const haystack = `${pgErr.constraint ?? ''} ${pgErr.message ?? ''}`.toLowerCase();
+  if (haystack.includes('uq_active_document_recipient')) {
+    return new ConflictError(
+      'An active sharing permission already exists for this recipient',
+      'DUPLICATE_PERMISSION',
+    );
+  }
+  if (haystack.includes('users_email_key') || haystack.includes('(email)')) {
+    return new ConflictError('An account with this email already exists', 'EMAIL_EXISTS');
+  }
+  return new ConflictError('Resource conflict detected; please retry', 'RESOURCE_CONFLICT');
+}
 
 export function errorMiddleware(
   err: unknown,
@@ -45,6 +82,18 @@ export function errorMiddleware(
       error: {
         code: 'UPLOAD_ERROR',
         message: 'Invalid multipart file upload',
+      },
+    });
+    return;
+  }
+
+  const pgUnique = extractPgUniqueViolation(err);
+  if (pgUnique) {
+    const conflict = mapUniqueViolationToConflict(pgUnique);
+    res.status(conflict.statusCode).json({
+      error: {
+        code: conflict.code,
+        message: conflict.message,
       },
     });
     return;
