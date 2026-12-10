@@ -33,6 +33,9 @@ export class PgliteDatabase implements Database {
             rowCount: res.rows.length > 0 ? res.rows.length : (res.affectedRows ?? 0),
           };
         },
+        async exec(sql: string) {
+          await tx.exec(sql);
+        },
       };
       return fn(txClient);
     });

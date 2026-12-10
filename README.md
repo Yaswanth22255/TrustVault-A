@@ -137,12 +137,14 @@ Included deployment manifests:
 - [`railway.json`](./railway.json) — Railway Docker deployment configuration.
 
 Production checklist:
-1. Provision managed PostgreSQL (`DATABASE_URL`, `DATABASE_SSL=true`).
-2. **Database Role Separation (Recommended for G5):** Run `npm run migrate` using the schema-owner `MIGRATION_DATABASE_URL` (creates `002_audit_immutability_and_roles.sql` triggers and `trustvault_runtime` role), then provision a non-owner login role inheriting `trustvault_runtime` for `DATABASE_URL`:
+1. Provision managed PostgreSQL and set `MIGRATION_DATABASE_URL` to the schema-owner connection string (`DATABASE_SSL=true`).
+2. **Database Role Separation (Enforced in Production Startup):**
+   Run `MIGRATION_DATABASE_URL=<owner-uri> npm run migrate` (or deploy with `MIGRATION_DATABASE_URL` + `RUN_MIGRATIONS_ON_START=true`). Migration `002_audit_immutability_and_roles.sql` creates the `BEFORE TRUNCATE` trigger and hardens the `NOLOGIN` `trustvault_runtime` role. Next, connect as the database owner and create a non-owner login role inheriting `trustvault_runtime`:
    ```sql
-   CREATE ROLE trustvault_app LOGIN PASSWORD '<strong-secret>' IN ROLE trustvault_runtime;
+   CREATE ROLE trustvault_app LOGIN PASSWORD '<strong-secret>' NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT IN ROLE trustvault_runtime;
    ```
-   This guarantees the runtime app connection has `SELECT, INSERT` only on `audit_events` and cannot `UPDATE`, `DELETE`, `TRUNCATE`, or `ALTER TABLE ... DISABLE TRIGGER`.
+   Set `DATABASE_URL` to the `trustvault_app` connection string (e.g. `postgres://trustvault_app:<strong-secret>@<host>:5432/<db>?sslmode=require`). In `NODE_ENV=production`, `server.ts` enforces that `MIGRATION_DATABASE_URL !== DATABASE_URL`, refuses to run DDL on `DATABASE_URL`, and verifies via `verifyRuntimeRoleLeastPrivilege()` that the runtime connection has `SELECT, INSERT` only on `audit_events` and cannot `UPDATE`, `DELETE`, `TRUNCATE`, or alter triggers.
+   *(Render note: in `render.yaml`, `MIGRATION_DATABASE_URL` binds to the managed owner DB while `DATABASE_URL` has `sync: false` so you must supply the `trustvault_app` connection string manually before launching.)*
 3. Provision a private S3/Cloudflare R2 bucket with **Block All Public Access** enabled (`STORAGE_PROVIDER=s3`).
 4. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, `APP_ORIGIN=https://<your-domain>`, and `CORS_ALLOWED_ORIGINS=https://<your-domain>`.
 5. Deploy container, verify `GET /api/health` returns `{"status":"ok","database":"connected"}`, and execute `TARGET_BASE_URL=https://<your-domain> npm run test:acceptance`.

@@ -40,6 +40,9 @@ export class PgDatabase implements Database {
             rowCount: res.rowCount ?? res.rows.length,
           };
         },
+        async exec(sql: string) {
+          await client.query(sql);
+        },
       };
       const output = await fn(txClient);
       await client.query('COMMIT');

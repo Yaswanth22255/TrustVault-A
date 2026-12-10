@@ -17,12 +17,14 @@ services:
         value: lax
       - key: DATABASE_SSL
         value: "true"
-      - key: DATABASE_URL
+      - key: MIGRATION_DATABASE_URL
         fromDatabase:
           name: trustvault-db
           property: connectionString
-      # Optional: set MIGRATION_DATABASE_URL (owner role) and assign trustvault_runtime role to DATABASE_URL
-      # for strict DDL vs runtime separation on audit_events.
+      # Runtime DATABASE_URL MUST be provisioned manually with the least-privilege trustvault_app role
+      # (never point DATABASE_URL to the schema-owner connection string).
+      - key: DATABASE_URL
+        sync: false
       - key: RUN_MIGRATIONS_ON_START
         value: "true"
       - key: APP_ORIGIN

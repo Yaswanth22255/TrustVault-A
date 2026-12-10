@@ -32,8 +32,10 @@ export async function runMigrations(db: Database): Promise<string[]> {
   for (const file of files) {
     if (applied.has(file)) continue;
     const sql = await fs.readFile(path.join(migrationsDir, file), 'utf8');
-    await db.exec(sql);
-    await db.query('INSERT INTO schema_migrations (filename) VALUES ($1)', [file]);
+    await db.withTransaction(async (tx) => {
+      await tx.exec(sql);
+      await tx.query('INSERT INTO schema_migrations (filename) VALUES ($1)', [file]);
+    });
     newlyApplied.push(file);
   }
 

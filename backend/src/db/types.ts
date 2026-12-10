@@ -17,10 +17,10 @@ export interface DbQueryResult<T = Record<string, unknown>> {
 
 export interface DbClient {
   query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<DbQueryResult<T>>;
+  exec(sql: string): Promise<void>;
 }
 
 export interface Database extends DbClient {
-  exec(sql: string): Promise<void>;
   withTransaction<T>(fn: (tx: DbClient) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
