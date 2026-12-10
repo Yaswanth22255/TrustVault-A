@@ -377,6 +377,27 @@ describe('TrustVault Security Gates (Auth, G1, G2, G3, G4, G5)', () => {
       const actions = eventsRes.body.events.map((e: { action: string }) => e.action);
       expect(actions).toEqual(['REVOKE', 'VIEW', 'SHARE', 'UPLOAD']);
 
+      // Explicit LOGIN audit-event assertion (F-09)
+      const loginEventsRes = await userA.agent.get('/api/audit/events?action=LOGIN');
+      expect(loginEventsRes.status).toBe(200);
+      expect(
+        loginEventsRes.body.events.some(
+          (e: { action: string; actorId: string | null }) =>
+            e.action === 'LOGIN' && e.actorId === userA.id,
+        ),
+      ).toBe(true);
+
+      // Owner deletes document and verifies explicit DELETE audit event (F-09)
+      const deleteDocRes = await userA.agent
+        .delete(`/api/documents/${docId}`)
+        .set('X-CSRF-Token', userA.csrfToken);
+      expect(deleteDocRes.status).toBe(200);
+
+      const postDeleteEventsRes = await userA.agent.get(`/api/audit/events?documentId=${docId}`);
+      expect(postDeleteEventsRes.status).toBe(200);
+      const postDeleteActions = postDeleteEventsRes.body.events.map((e: { action: string }) => e.action);
+      expect(postDeleteActions).toEqual(['DELETE', 'REVOKE', 'VIEW', 'SHARE', 'UPLOAD']);
+
       // Application exposes no mutation endpoints on /api/audit
       const putAudit = await userA.agent
         .put(`/api/audit/events/${eventsRes.body.events[0].id}`)

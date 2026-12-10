@@ -43,17 +43,67 @@ export async function apiRequest<T>(
   });
 
   if (!response.ok) {
-    let code = 'REQUEST_FAILED';
-    let message = `Request failed (${response.status})`;
-    try {
-      const data = (await response.json()) as { error?: { code?: string; message?: string } };
-      if (data?.error?.code) code = data.error.code;
-      if (data?.error?.message) message = data.error.message;
-    } catch {
-      // Ignore JSON parse failure on non-JSON error responses
-    }
-    throw new ApiError(response.status, code, message);
+    throw await parseErrorResponse(response);
   }
 
   return (await response.json()) as T;
+}
+
+async function parseErrorResponse(response: Response): Promise<ApiError> {
+  let code = 'REQUEST_FAILED';
+  let message = `Request failed (${response.status})`;
+  try {
+    const data = (await response.json()) as { error?: { code?: string; message?: string } };
+    if (data?.error?.code) code = data.error.code;
+    if (data?.error?.message) message = data.error.message;
+  } catch {
+    // Ignore JSON parse failure on non-JSON error responses
+  }
+  return new ApiError(response.status, code, message);
+}
+
+function parseFilenameFromDisposition(header: string | null, fallback: string): string {
+  if (!header) return fallback;
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return fallback;
+    }
+  }
+  const quotedMatch = /filename="([^"]+)"/i.exec(header);
+  if (quotedMatch?.[1]) {
+    return quotedMatch[1];
+  }
+  return fallback;
+}
+
+export async function downloadProtectedDocument(
+  documentId: string,
+  fallbackFilename: string,
+): Promise<void> {
+  const response = await fetch(buildApiUrl(`/api/documents/${documentId}/download`), {
+    method: 'GET',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  const blob = await response.blob();
+  const filename = parseFilenameFromDisposition(
+    response.headers.get('content-disposition'),
+    fallbackFilename,
+  );
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }

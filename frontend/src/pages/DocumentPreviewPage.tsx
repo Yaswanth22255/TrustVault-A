@@ -10,15 +10,64 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { PermissionBadge } from '../components/PermissionBadge';
-import { apiRequest, ApiError, buildApiUrl } from '../lib/apiClient';
+import { useToast } from '../context/ToastContext';
+import {
+  apiRequest,
+  ApiError,
+  buildApiUrl,
+  downloadProtectedDocument,
+} from '../lib/apiClient';
 import type { DocumentItem } from '../types/api';
 import { formatBytes, formatDateTime } from '../utils/format';
 
+interface LoadedPreviewPayload {
+  document: DocumentItem;
+  textContent: string | null;
+}
+
+// Coalesce back-to-back StrictMode development double-mounts while always expiring immediately after settle
+const inFlightPreviewLoads = new Map<string, Promise<LoadedPreviewPayload>>();
+
+function loadDocumentPreview(documentId: string): Promise<LoadedPreviewPayload> {
+  const existing = inFlightPreviewLoads.get(documentId);
+  if (existing) return existing;
+
+  const task = (async (): Promise<LoadedPreviewPayload> => {
+    const res = await apiRequest<{ document: DocumentItem }>(`/api/documents/${documentId}`);
+    const mime = res.document.mimeType;
+    let textContent: string | null = null;
+    if (
+      res.document.canView &&
+      (mime === 'text/plain' || mime === 'text/csv' || mime === 'application/json')
+    ) {
+      const viewRes = await fetch(buildApiUrl(`/api/documents/${documentId}/view`), {
+        credentials: 'include',
+      });
+      if (!viewRes.ok) {
+        throw new ApiError(viewRes.status, 'PREVIEW_DENIED', 'Access denied while loading content');
+      }
+      textContent = await viewRes.text();
+    }
+    return { document: res.document, textContent };
+  })().finally(() => {
+    setTimeout(() => {
+      if (inFlightPreviewLoads.get(documentId) === task) {
+        inFlightPreviewLoads.delete(documentId);
+      }
+    }, 100);
+  });
+
+  inFlightPreviewLoads.set(documentId, task);
+  return task;
+}
+
 export function DocumentPreviewPage() {
   const { id } = useParams<{ id: string }>();
+  const { notify } = useToast();
   const [doc, setDoc] = useState<DocumentItem | null>(null);
   const [textContent, setTextContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,26 +77,11 @@ export function DocumentPreviewPage() {
     setError(null);
     setTextContent(null);
 
-    apiRequest<{ document: DocumentItem }>(`/api/documents/${id}`)
-      .then(async (res) => {
+    loadDocumentPreview(id)
+      .then((payload) => {
         if (!active) return;
-        setDoc(res.document);
-
-        const mime = res.document.mimeType;
-        if (
-          mime === 'text/plain' ||
-          mime === 'text/csv' ||
-          mime === 'application/json'
-        ) {
-          const viewRes = await fetch(buildApiUrl(`/api/documents/${id}/view`), {
-            credentials: 'include',
-          });
-          if (!viewRes.ok) {
-            throw new ApiError(viewRes.status, 'PREVIEW_DENIED', 'Access denied while loading content');
-          }
-          const body = await viewRes.text();
-          if (active) setTextContent(body);
-        }
+        setDoc(payload.document);
+        setTextContent(payload.textContent);
       })
       .catch((err) => {
         if (active) {
@@ -64,7 +98,22 @@ export function DocumentPreviewPage() {
   }, [id]);
 
   const viewUrl = id ? buildApiUrl(`/api/documents/${id}/view`) : '';
-  const downloadUrl = id ? buildApiUrl(`/api/documents/${id}/download`) : '';
+
+  const handleDownload = async () => {
+    if (!doc) return;
+    setDownloading(true);
+    try {
+      await downloadProtectedDocument(doc.id, doc.originalFilename);
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : 'Unable to download document';
+      notify('error', msg);
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+        setError(msg);
+      }
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <AppShell
@@ -93,13 +142,15 @@ export function DocumentPreviewPage() {
             </Link>
           )}
           {doc?.canDownload && (
-            <a
-              href={downloadUrl}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--tv-accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--tv-bg-main)] hover:bg-[var(--tv-accent-secondary)]"
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={() => void handleDownload()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--tv-accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--tv-bg-main)] hover:bg-[var(--tv-accent-secondary)] disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
-              Download
-            </a>
+              {downloading ? 'Downloading...' : 'Download'}
+            </button>
           )}
         </div>
       }

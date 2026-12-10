@@ -9,7 +9,8 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { buildApiUrl } from '../lib/apiClient';
+import { useToast } from '../context/ToastContext';
+import { ApiError, downloadProtectedDocument } from '../lib/apiClient';
 import type { DocumentItem } from '../types/api';
 import { formatBytes, formatDateTime } from '../utils/format';
 import { PermissionBadge } from './PermissionBadge';
@@ -31,8 +32,21 @@ export function DocumentListTable({
   emptyDescription,
   onRequestDelete,
 }: DocumentListTableProps) {
+  const { notify } = useToast();
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const handleDownload = async (doc: DocumentItem) => {
+    setDownloadingId(doc.id);
+    try {
+      await downloadProtectedDocument(doc.id, doc.originalFilename);
+    } catch (err) {
+      notify('error', err instanceof ApiError ? err.message : 'Unable to download document');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const mimeOptions = useMemo(() => {
     const set = new Set(documents.map((d) => d.mimeType));
@@ -153,21 +167,25 @@ export function DocumentListTable({
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center justify-end gap-2">
-                        <Link
-                          to={`/documents/${doc.id}/preview`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] px-2.5 py-1.5 text-xs font-medium text-[var(--tv-text-primary)] hover:border-[var(--tv-accent-primary)] hover:text-[var(--tv-accent-secondary)]"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          View
-                        </Link>
+                        {doc.canView && (
+                          <Link
+                            to={`/documents/${doc.id}/preview`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] px-2.5 py-1.5 text-xs font-medium text-[var(--tv-text-primary)] hover:border-[var(--tv-accent-primary)] hover:text-[var(--tv-accent-secondary)]"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            View
+                          </Link>
+                        )}
                         {doc.canDownload && (
-                          <a
-                            href={buildApiUrl(`/api/documents/${doc.id}/download`)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--tv-accent-primary)]/40 bg-[var(--tv-accent-primary)]/15 px-2.5 py-1.5 text-xs font-medium text-[var(--tv-accent-secondary)] hover:bg-[var(--tv-accent-primary)]/25"
+                          <button
+                            type="button"
+                            disabled={downloadingId === doc.id}
+                            onClick={() => void handleDownload(doc)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--tv-accent-primary)]/40 bg-[var(--tv-accent-primary)]/15 px-2.5 py-1.5 text-xs font-medium text-[var(--tv-accent-secondary)] hover:bg-[var(--tv-accent-primary)]/25 disabled:opacity-50"
                           >
                             <Download className="h-3.5 w-3.5" />
-                            Download
-                          </a>
+                            {downloadingId === doc.id ? 'Downloading...' : 'Download'}
+                          </button>
                         )}
                         {doc.canManage && (
                           <>

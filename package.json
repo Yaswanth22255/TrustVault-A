@@ -13,6 +13,7 @@
     "build": "npm --workspace=frontend run build && npm --workspace=backend run build",
     "migrate": "npm --workspace=backend run migrate",
     "test": "npm --workspace=backend test",
+    "test:frontend": "npm --workspace=frontend test",
     "test:acceptance": "npm --workspace=backend run test:acceptance",
     "start": "npm --workspace=backend run start"
   },

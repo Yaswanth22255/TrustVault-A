@@ -18,6 +18,54 @@ const ACTIONS: AuditAction[] = [
   'ADMIN_INSPECT',
 ];
 
+export function getEventIntegrityBadge(
+  seq: number,
+  verification: AuditChainVerification | null,
+): {
+  label: string;
+  badgeClass: string;
+  rowClass: string;
+} {
+  if (!verification) {
+    return {
+      label: 'Pending',
+      badgeClass:
+        'border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] text-[var(--tv-text-muted)]',
+      rowClass: 'hover:bg-[var(--tv-surface-primary)]/60',
+    };
+  }
+  if (verification.valid) {
+    return {
+      label: 'Chained',
+      badgeClass:
+        'border-[var(--tv-success-border)] bg-[var(--tv-success-bg)] text-[var(--tv-success)]',
+      rowClass: 'hover:bg-[var(--tv-surface-primary)]/60',
+    };
+  }
+  if (verification.firstInvalidSeq !== null && seq === verification.firstInvalidSeq) {
+    return {
+      label: 'Tampered',
+      badgeClass:
+        'border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] text-[var(--tv-danger)] font-semibold',
+      rowClass: 'bg-[var(--tv-danger-bg)]/45 hover:bg-[var(--tv-danger-bg)]/60',
+    };
+  }
+  if (verification.firstInvalidSeq !== null && seq > verification.firstInvalidSeq) {
+    return {
+      label: 'Chain Broken',
+      badgeClass:
+        'border-[var(--tv-warning-border)] bg-[var(--tv-warning-bg)] text-[var(--tv-warning)]',
+      rowClass: 'hover:bg-[var(--tv-surface-primary)]/60',
+    };
+  }
+  return {
+    label: 'Chained',
+    badgeClass:
+      'border-[var(--tv-success-border)] bg-[var(--tv-success-bg)] text-[var(--tv-success)]',
+    rowClass: 'hover:bg-[var(--tv-surface-primary)]/60',
+  };
+}
+
 export function AuditExplorerPage() {
   const { notify } = useToast();
 
@@ -246,8 +294,10 @@ export function AuditExplorerPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--tv-border-line)]/70">
-                  {events.map((ev) => (
-                    <tr key={ev.id} className="hover:bg-[var(--tv-surface-primary)]/60">
+                  {events.map((ev) => {
+                    const integrity = getEventIntegrityBadge(ev.seq, verification);
+                    return (
+                    <tr key={ev.id} className={integrity.rowClass}>
                       <td className="px-4 py-3.5 font-mono text-[var(--tv-text-muted)]">#{ev.seq}</td>
                       <td className="px-4 py-3.5">
                         <AuditActionBadge action={ev.action} />
@@ -276,20 +326,17 @@ export function AuditExplorerPage() {
                       </td>
                       <td className="px-4 py-3.5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                            verification?.valid
-                              ? 'border-[var(--tv-success-border)] bg-[var(--tv-success-bg)] text-[var(--tv-success)]'
-                              : 'border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] text-[var(--tv-danger)]'
-                          }`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${integrity.badgeClass}`}
                         >
-                          {verification?.valid ? 'Chained' : 'Check Chain'}
+                          {integrity.label}
                         </span>
                         <p className="mt-0.5 font-mono text-[10px] text-[var(--tv-text-muted)]">
                           {ev.eventHash.slice(0, 14)}...
                         </p>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
