@@ -37,7 +37,7 @@ export function createApp(deps: AppDependencies): Express {
   const { config: cfg, db, storage } = deps;
   const app = express();
 
-  app.set('trust proxy', 1);
+  app.set('trust proxy', cfg.trustProxy);
 
   app.use(
     helmet({
@@ -87,6 +87,17 @@ export function createApp(deps: AppDependencies): Express {
     maxRequests: 30,
     keyPrefix: 'auth',
   });
+  const loginAccountRateLimiter = createRateLimiter({
+    windowMs: 15 * 60_000,
+    maxRequests: 10,
+    keyPrefix: 'login_account',
+    keyGenerator: (req) => {
+      const body = req.body as { email?: unknown } | undefined;
+      if (!body || typeof body.email !== 'string') return null;
+      const normalized = body.email.trim().toLowerCase();
+      return normalized.length > 0 ? normalized : null;
+    },
+  });
 
   app.get('/api/health', async (_req, res, next) => {
     try {
@@ -105,6 +116,7 @@ export function createApp(deps: AppDependencies): Express {
       requireAuth,
       requireCsrf,
       authRateLimiter,
+      loginAccountRateLimiter,
     }),
   );
 

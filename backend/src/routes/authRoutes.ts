@@ -23,10 +23,14 @@ export function createAuthRouter(params: {
   cfg: AppConfig;
   requireAuth: ReturnType<typeof import('../middleware/authMiddleware.js').createRequireAuth>;
   requireCsrf: typeof import('../middleware/csrfMiddleware.js').requireCsrf;
-  authRateLimiter: ReturnType<typeof import('../middleware/rateLimitMiddleware.js').createRateLimiter>;
+  authRateLimiter: import('../middleware/rateLimitMiddleware.js').RateLimiterMiddleware;
+  loginAccountRateLimiter?: import('../middleware/rateLimitMiddleware.js').RateLimiterMiddleware;
 }): Router {
   const router = Router();
-  const { authService, cfg, requireAuth, requireCsrf, authRateLimiter } = params;
+  const { authService, cfg, requireAuth, requireCsrf, authRateLimiter, loginAccountRateLimiter } = params;
+  const loginMiddlewares = loginAccountRateLimiter
+    ? [authRateLimiter, loginAccountRateLimiter]
+    : [authRateLimiter];
 
   router.post('/register', authRateLimiter, async (req, res, next) => {
     try {
@@ -43,7 +47,7 @@ export function createAuthRouter(params: {
     }
   });
 
-  router.post('/login', authRateLimiter, async (req, res, next) => {
+  router.post('/login', ...loginMiddlewares, async (req, res, next) => {
     try {
       const parsed = loginSchema.parse(req.body);
       if (!parsed.email || !parsed.password) {

@@ -26,6 +26,18 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => v === 'true'),
+  TRUST_PROXY: z
+    .string()
+    .optional()
+    .transform((v): boolean | number => {
+      if (!v || v === 'false' || v === '0') return false;
+      if (v === 'true') return true;
+      if (/^\d+$/.test(v)) {
+        const hops = Number.parseInt(v, 10);
+        if (hops >= 1 && hops <= 10) return hops;
+      }
+      throw new Error('TRUST_PROXY must be "false", "true", or an integer hop count between 0 and 10');
+    }),
   DATABASE_URL: z.string().optional(),
   MIGRATION_DATABASE_URL: z.string().optional(),
   RUN_MIGRATIONS_ON_START: z
@@ -63,6 +75,7 @@ export interface AppConfig {
   port: number;
   appOrigin: string;
   serveFrontend: boolean;
+  trustProxy: boolean | number;
   databaseUrl: string | undefined;
   migrationDatabaseUrl: string | undefined;
   runMigrationsOnStart: boolean;
@@ -119,6 +132,7 @@ export function loadConfig(overrides: Partial<Record<string, string | undefined>
     port: parsed.PORT,
     appOrigin: parsed.APP_ORIGIN,
     serveFrontend: parsed.SERVE_FRONTEND ?? parsed.NODE_ENV === 'production',
+    trustProxy: parsed.TRUST_PROXY,
     databaseUrl: parsed.DATABASE_URL,
     migrationDatabaseUrl: parsed.MIGRATION_DATABASE_URL || undefined,
     runMigrationsOnStart: parsed.RUN_MIGRATIONS_ON_START ?? true,
