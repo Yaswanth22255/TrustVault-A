@@ -1,34 +1,32 @@
 # HACKATHON_ACCEPTANCE.md — Marking Criteria Traceability & Acceptance Matrix
 
-This document maps every TrustVault hackathon marking criterion, hard gate (`G1`, `G2`, `G4`, `G5`), and functional workflow to exact source files, API endpoints, database mechanisms, automated tests, observed results, and remaining limitations.
-
-> **Status:** In Progress — updated continuously as phases complete and verified strictly against executed test outputs.
+This document connects every TrustVault hackathon marking criterion, hard gate (`G1`, `G2`, `G4`, `G5`), and core workflow to verified implementation files, API endpoints, database mechanisms, automated tests, observed outputs, and remaining gaps.
 
 ---
 
 ## 1. Marking-Criteria Traceability Matrix
 
-| Category (Marks) | Requirement | Implementation Location | API Endpoint | Database Mechanism | Automated Test | Execution Result | Evidence / Limitations |
+| Category (Max Marks) | Requirement | Implementation Location | API Endpoint | Database Mechanism | Automated Test | Execution Result | Evidence / Remaining Limitations |
 |---|---|---|---|---|---|---|---|
-| **Security (35)** | G1: Server-side authorisation & zero public storage URLs | Pending Phase 2-3 | Pending | Pending | Pending | Not yet run | Pending |
-| **Security (35)** | G2: Immediate access revocation | Pending Phase 3 | Pending | Pending | Pending | Not yet run | Pending |
-| **Security (35)** | G3: VIEW vs DOWNLOAD enforcement | Pending Phase 3 | Pending | Pending | Pending | Not yet run | Pending |
-| **Security (35)** | G4: Owner-only sharing/revocation/deletion | Pending Phase 3 | Pending | Pending | Pending | Not yet run | Pending |
-| **Security (35)** | G5: Append-only, hash-chained audit trail | Pending Phase 3 | Pending | Pending | Pending | Not yet run | Pending |
-| **Security (35)** | Auth, Argon2id, HttpOnly/SameSite cookies, CSRF, upload validation | Pending Phase 2 | Pending | Pending | Pending | Not yet run | Pending |
-| **Threat Thinking (15)** | Complete threat model (`THREATS.md`) with mapped tests | Pending Phase 6 | N/A | N/A | Pending | Not yet run | Pending |
-| **Functionality (15)** | 10 core end-to-end workflows without mocks | Pending Phase 2-4 | Pending | Pending | Pending | Not yet run | Pending |
-| **AI-PROMPTS (15)** | 5+ genuine dated AI entries (`PROMPTS.md`), >=2 security | [PROMPTS.md](./PROMPTS.md) | N/A | N/A | Manual review | In progress | Updated per phase |
-| **Engineering (10)** | Migrations, FK/constraints, persistence, safe errors, reproducible tests | Pending Phase 2-6 | N/A | `001_initial_schema.sql` | Pending | Not yet run | Pending |
-| **Docs, Deploy & Demo (10)** | `README.md`, `SECURITY_TESTING.md`, public deployment verification | Pending Phase 6 | N/A | N/A | Pending | Not yet run | Pending |
+| **Security (35)** | **G1:** Server-side authorisation & zero public storage URLs | `backend/src/services/authorizationService.ts`, `backend/src/storage/localPrivateStorage.ts`, `backend/src/storage/s3PrivateStorage.ts` | `GET /api/documents/:id`, `/view`, `/download` | `documents.owner_id`, `document_permissions.status` | `coreSecurity.test.ts` (`G1` block), `securityAcceptance.test.ts` | **Passed** (`403` on unauthorized/fake IDs; `404` on storage paths) | Local verified; pending live deployment run |
+| **Security (35)** | **G2:** Immediate access revocation | `backend/src/services/sharingService.ts`, `backend/src/services/documentService.ts` | `DELETE /api/documents/:id/permissions/:recipientId` | Transactional `UPDATE ... status='REVOKED'` + `FOR SHARE` re-check | `coreSecurity.test.ts` (`G2` block), `securityAcceptance.test.ts` | **Passed** (`200` before revoke -> immediate `403` after) | Local verified; pending live deployment run |
+| **Security (35)** | **G3:** `VIEW` vs `DOWNLOAD` enforcement | `backend/src/services/authorizationService.ts`, `backend/src/routes/documentRoutes.ts` | `GET /api/documents/:id/view` vs `/download` | `CHECK (permission IN ('VIEW', 'DOWNLOAD'))`, partial unique index `uq_active_document_recipient` | `coreSecurity.test.ts` (`G3` block), `securityAcceptance.test.ts` | **Passed** (`VIEW` -> `200` `/view`, `403` `/download`; `DOWNLOAD` -> both `200`) | Local verified; pending live deployment run |
+| **Security (35)** | **G4:** Owner-only sharing, revocation, deletion | `backend/src/services/authorizationService.ts`, `backend/src/services/sharingService.ts`, `backend/src/services/documentService.ts` | `POST /permissions`, `DELETE /permissions/:rid`, `DELETE /api/documents/:id` | `documents.owner_id` verified against `req.auth.user.id`; `deleted_at` + cascading revoke | `coreSecurity.test.ts` (`G4` block), `securityAcceptance.test.ts` | **Passed** (`403` on non-owner share/revoke/delete & `ownerId` spoofing) | Local verified; pending live deployment run |
+| **Security (35)** | **G5:** Append-only, hash-chained audit trail | `backend/src/services/auditService.ts`, `backend/src/routes/auditRoutes.ts` | `GET /api/audit/events`, `GET /api/audit/verify` (no mutation routes) | `audit_events` + `pg_advisory_xact_lock` + `trg_audit_events_no_update_delete` trigger | `coreSecurity.test.ts` (`G5` block + 10x concurrency + tampering test) | **Passed** (1:1 events, trigger blocks SQL edits, `verifyChain` detects tampering) | Privileged DBA full-chain rewrite requires external anchoring (documented) |
+| **Security (35)** | Auth, Argon2id, HttpOnly/SameSite cookies, CSRF, brute-force, upload magic-bytes | `backend/src/services/authService.ts`, `backend/src/middleware/csrfMiddleware.ts`, `backend/src/middleware/rateLimitMiddleware.ts`, `backend/src/utils/fileValidation.ts` | `/api/auth/register`, `/login`, `/logout`, `/me`, `POST /api/documents` | `sessions.token_hash` (SHA-256), `sessions.csrf_secret`, `sessions.revoked_at` | `coreSecurity.test.ts` (`Module A`), `extendedThreats.test.ts` | **Passed** (`401` unauth/logout/expired, `403` CSRF/origin, `429` brute-force, `400` bad upload) | Local verified; `npm audit --omit=dev` shows `0` vulnerabilities |
+| **Threat Thinking (15)** | Complete threat model (`THREATS.md`) covering 13 vectors + mapped tests | `THREATS.md` | All API routes | Schema constraints + triggers | `coreSecurity.test.ts`, `extendedThreats.test.ts` | **Passed** (every threat maps to implemented code + passing test) | Future improvements clearly separated from implemented controls |
+| **Functionality (15)** | 10 core workflows without mock data | `frontend/src/pages/*`, `backend/src/routes/*` | `/api/auth/*`, `/api/dashboard`, `/api/documents/*`, `/api/users/search`, `/api/audit/*`, `/api/admin/overview` | PostgreSQL relational schema (`users`, `sessions`, `documents`, `document_permissions`, `audit_events`) | `securityAcceptance.test.ts` (Workflows 1–10) + `npm run build` | **Passed** (`7/7` API acceptance blocks + `vite build` / `tsc` exit `0`) | Full browser click-through & live public URL verification pending deployment |
+| **AI-PROMPTS (15)** | 5+ genuine dated AI entries (`>=2` security) | `PROMPTS.md` | N/A | N/A | Manual audit against `git log` | **6 genuine entries** recorded with real commits (`1bff642`, `b086c2f`, `5d3a666`) | Complete |
+| **Engineering (10)** | Clean migrations, FKs, constraints, safe errors, restart persistence, zero secrets | `backend/src/db/migrate.ts`, `001_initial_schema.sql`, `backend/src/middleware/errorMiddleware.ts`, `.env.example` | `/api/health` | `schema_migrations`, FKs (`ON DELETE RESTRICT/CASCADE`), `CHECK` constraints | `extendedThreats.test.ts` (restart persistence), `npm run build`, `npm test` | **Passed** (`26/26` tests + build exit `0`) | External Postgres `TEST_DATABASE_URL` run pending provisioned DB |
+| **Docs, Deploy & Demo (10)** | `README.md`, `SECURITY_TESTING.md`, deployment manifests, live URL verification | `README.md`, `SECURITY_TESTING.md`, `Dockerfile`, `render.yaml`, `railway.json` | `GET /api/health` | Auto-migration on startup (`server.ts`) | `TARGET_BASE_URL=... npm run test:acceptance` | **Docs & configs complete; live deploy NOT YET TESTED** | Blocked locally by lack of external Postgres/S3/hosting credentials |
 
 ---
 
 ## 2. Hard-Gate Release Status
 
-| Gate | Requirement | Local Status | Production Status |
+| Gate | Requirement | Local Automated Status | Live Public Deployment Status |
 |---|---|---|---|
-| **G1** | Server-Side Authorisation | Pending | Pending |
-| **G2** | Immediate Access Revocation | Pending | Pending |
-| **G4** | Owner-Only Controls | Pending | Pending |
-| **G5** | Append-Only, Tamper-Evident Audit Trail | Pending | Pending |
+| **G1** | Server-Side Authorisation | **PASS** (`coreSecurity.test.ts`, `securityAcceptance.test.ts`) | **PENDING** (awaiting public host & Postgres/S3 provisioning) |
+| **G2** | Immediate Access Revocation | **PASS** (`coreSecurity.test.ts`, `securityAcceptance.test.ts`) | **PENDING** (awaiting public host & Postgres/S3 provisioning) |
+| **G4** | Owner-Only Controls | **PASS** (`coreSecurity.test.ts`, `securityAcceptance.test.ts`) | **PENDING** (awaiting public host & Postgres/S3 provisioning) |
+| **G5** | Append-Only, Tamper-Evident Audit Trail | **PASS** (`coreSecurity.test.ts`, `extendedThreats.test.ts`) | **PENDING** (awaiting public host & Postgres/S3 provisioning) |
