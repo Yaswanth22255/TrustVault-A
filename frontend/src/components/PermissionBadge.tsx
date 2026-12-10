@@ -4,7 +4,7 @@ import type { AuditAction, SharePermission } from '../types/api';
 export function PermissionBadge({ role }: { role: 'OWNER' | SharePermission }) {
   if (role === 'OWNER') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white">
+      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tv-accent-primary)]/40 bg-[var(--tv-accent-primary)]/15 px-2.5 py-0.5 text-xs font-medium text-[var(--tv-accent-secondary)]">
         <Shield className="w-3 h-3" />
         Owner
       </span>
@@ -12,14 +12,14 @@ export function PermissionBadge({ role }: { role: 'OWNER' | SharePermission }) {
   }
   if (role === 'DOWNLOAD') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-medium text-blue-800">
+      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tv-info-border)] bg-[var(--tv-info-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--tv-info)]">
         <Download className="w-3 h-3" />
         View &amp; Download
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tv-warning-border)] bg-[var(--tv-warning-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--tv-warning)]">
       <Eye className="w-3 h-3" />
       View Only
     </span>
@@ -29,14 +29,14 @@ export function PermissionBadge({ role }: { role: 'OWNER' | SharePermission }) {
 export function StatusBadge({ status }: { status: 'ACTIVE' | 'REVOKED' }) {
   if (status === 'ACTIVE') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tv-success-border)] bg-[var(--tv-success-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--tv-success)]">
         <CheckCircle2 className="w-3 h-3" />
         Active
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-medium text-rose-800">
+    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--tv-danger)]">
       <Ban className="w-3 h-3" />
       Revoked
     </span>
@@ -44,13 +44,13 @@ export function StatusBadge({ status }: { status: 'ACTIVE' | 'REVOKED' }) {
 }
 
 const ACTION_STYLES: Record<AuditAction, string> = {
-  LOGIN: 'bg-slate-100 text-slate-700 border-slate-200',
-  UPLOAD: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  SHARE: 'bg-blue-50 text-blue-700 border-blue-200',
-  REVOKE: 'bg-amber-50 text-amber-800 border-amber-200',
-  VIEW: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  DOWNLOAD: 'bg-cyan-50 text-cyan-800 border-cyan-200',
-  DELETE: 'bg-rose-50 text-rose-700 border-rose-200',
+  LOGIN: 'bg-[var(--tv-surface-primary)] text-[var(--tv-text-secondary)] border-[var(--tv-border-line)]',
+  UPLOAD: 'bg-[var(--tv-info-bg)] text-[var(--tv-accent-secondary)] border-[var(--tv-info-border)]',
+  SHARE: 'bg-[var(--tv-accent-primary)]/15 text-[var(--tv-accent-secondary)] border-[var(--tv-accent-primary)]/40',
+  REVOKE: 'bg-[var(--tv-warning-bg)] text-[var(--tv-warning)] border-[var(--tv-warning-border)]',
+  VIEW: 'bg-[var(--tv-success-bg)] text-[var(--tv-success)] border-[var(--tv-success-border)]',
+  DOWNLOAD: 'bg-[#15292E] text-[#7DD3FC] border-[#294D56]',
+  DELETE: 'bg-[var(--tv-danger-bg)] text-[var(--tv-danger)] border-[var(--tv-danger-border)]',
 };
 
 export function AuditActionBadge({ action }: { action: AuditAction }) {

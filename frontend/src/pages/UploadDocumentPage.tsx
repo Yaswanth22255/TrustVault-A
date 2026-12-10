@@ -56,12 +56,12 @@ export function UploadDocumentPage() {
       <div className="mx-auto max-w-2xl">
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-8 shadow-xs space-y-6"
+          className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-8 shadow-xs space-y-6"
         >
-          <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4 flex items-start gap-3">
-            <Lock className="h-5 w-5 text-blue-700 shrink-0 mt-0.5" />
-            <div className="text-xs text-slate-700 leading-relaxed">
-              <p className="font-semibold text-slate-900">Private by Default</p>
+          <div className="rounded-xl border border-[var(--tv-info-border)] bg-[var(--tv-info-bg)] p-4 flex items-start gap-3">
+            <Lock className="h-5 w-5 text-[var(--tv-accent-secondary)] shrink-0 mt-0.5" />
+            <div className="text-xs text-[var(--tv-text-secondary)] leading-relaxed">
+              <p className="font-semibold text-[var(--tv-text-primary)]">Private by Default</p>
               <p className="mt-0.5">
                 Only your authenticated account can access this file until you explicitly share it.
                 Allowed types: PDF, PNG, JPG, WEBP, TXT, MD, CSV, JSON, DOCX, XLSX (up to 25 MB).
@@ -72,7 +72,7 @@ export function UploadDocumentPage() {
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+              className="rounded-lg border border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] px-4 py-3 text-sm text-[var(--tv-danger)]"
             >
               {error}
             </div>
@@ -80,13 +80,13 @@ export function UploadDocumentPage() {
 
           <label
             htmlFor="document-file"
-            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-6 py-12 text-center hover:border-blue-500 hover:bg-blue-50/30 transition-colors"
+            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)]/70 px-6 py-12 text-center hover:border-[var(--tv-accent-primary)] hover:bg-[var(--tv-surface-primary)] transition-colors"
           >
-            <FileUp className="h-10 w-10 text-slate-400" />
-            <span className="mt-3 text-sm font-semibold text-slate-900">
+            <FileUp className="h-10 w-10 text-[var(--tv-accent-secondary)]" />
+            <span className="mt-3 text-sm font-semibold text-[var(--tv-text-primary)]">
               {file ? file.name : 'Choose a confidential file to upload'}
             </span>
-            <span className="mt-1 text-xs text-slate-500">
+            <span className="mt-1 text-xs text-[var(--tv-text-muted)]">
               {file
                 ? `${formatBytes(file.size)} • ${file.type || 'Detected on backend'}`
                 : 'Click to browse from your device'}
@@ -100,14 +100,14 @@ export function UploadDocumentPage() {
           </label>
 
           <div className="flex items-center justify-between pt-2">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            <div className="flex items-center gap-2 text-xs text-[var(--tv-text-secondary)]">
+              <ShieldCheck className="h-4 w-4 text-[var(--tv-success)]" />
               SHA-256 checksum &amp; UPLOAD audit event recorded atomically
             </div>
             <button
               type="submit"
               disabled={!file || uploading}
-              className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition-colors"
+              className="rounded-lg bg-[var(--tv-accent-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--tv-bg-main)] hover:bg-[var(--tv-accent-secondary)] disabled:opacity-50 transition-colors"
             >
               {uploading ? 'Encrypting & Uploading...' : 'Upload Securely'}
             </button>

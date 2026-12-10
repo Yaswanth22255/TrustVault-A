@@ -1,6 +1,8 @@
-import { ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AuthCard } from '../components/auth/AuthCard';
+import { AuthLayout } from '../components/auth/AuthLayout';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError } from '../lib/apiClient';
@@ -13,6 +15,7 @@ export function SignUpPage() {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,99 +36,107 @@ export function SignUpPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link to="/" className="inline-flex items-center gap-2 text-slate-900">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <span className="text-xl font-semibold tracking-tight">TrustVault</span>
-        </Link>
-        <h1 className="mt-5 text-2xl font-semibold text-slate-900">Create your secure account</h1>
-        <p className="mt-1.5 text-sm text-slate-600">
-          All uploaded documents remain private by default.
-        </p>
-      </div>
-
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          {error && (
-            <div
-              role="alert"
-              className="mb-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+    <AuthLayout
+      headline="Your files. Your rules. Your security."
+      description="All uploaded documents remain private by default, protected by server-side access control and tamper-evident audit logging."
+    >
+      <AuthCard
+        heading="Create your secure account"
+        subtitle="Initialize your private TrustVault workspace."
+        error={error}
+        footer={
+          <p>
+            Already have an account?{' '}
+            <Link
+              to="/login"
+              className="font-medium text-[#8BB5A9] hover:text-[#6B9F94] focus-visible:outline-none focus-visible:underline"
             >
-              {error}
-            </div>
-          )}
+              Sign in to your vault.
+            </Link>
+          </p>
+        }
+      >
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="displayName" className="text-[13px] font-medium text-[#E8EEEC]">
+              Full Name
+            </label>
+            <input
+              id="displayName"
+              name="displayName"
+              type="text"
+              autoComplete="name"
+              required
+              minLength={2}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="Alice Security"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-[#111619]/90 border border-[#303D40] text-[14px] text-[#E8EEEC] placeholder:text-[#74827F] focus:outline-none focus:border-[#6B9F94] focus:ring-1 focus:ring-[#6B9F94] transition-colors duration-150"
+            />
+          </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label htmlFor="displayName" className="block text-sm font-medium text-slate-700">
-                Full Name
-              </label>
-              <input
-                id="displayName"
-                type="text"
-                required
-                minLength={2}
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Alice Security"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-              />
-            </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="email" className="text-[13px] font-medium text-[#E8EEEC]">
+              Work Email
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="alice@company.com"
+              className="w-full px-3.5 py-2.5 rounded-lg bg-[#111619]/90 border border-[#303D40] text-[14px] text-[#E8EEEC] placeholder:text-[#74827F] focus:outline-none focus:border-[#6B9F94] focus:ring-1 focus:ring-[#6B9F94] transition-colors duration-150"
+            />
+          </div>
 
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-                Work Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="alice@company.com"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-                Password
-              </label>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="password" className="text-[13px] font-medium text-[#E8EEEC]">
+              Password
+            </label>
+            <div className="relative">
               <input
                 id="password"
-                type="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
                 required
                 minLength={10}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 10 characters"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                className="w-full pl-3.5 pr-10 py-2.5 rounded-lg bg-[#111619]/90 border border-[#303D40] text-[14px] text-[#E8EEEC] placeholder:text-[#74827F] focus:outline-none focus:border-[#6B9F94] focus:ring-1 focus:ring-[#6B9F94] transition-colors duration-150"
               />
-              <p className="mt-1 text-xs text-slate-500">
-                Hashed with Argon2id. Minimum 10 characters required.
-              </p>
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-[#74827F] hover:text-[#E8EEEC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B9F94] transition-colors duration-150"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-[18px] h-[18px]" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-[18px] h-[18px]" aria-hidden="true" />
+                )}
+              </button>
             </div>
+            <p className="text-[11.5px] text-[#74827F]">
+              Hashed with Argon2id. Minimum 10 characters required.
+            </p>
+          </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition-colors"
-            >
-              {submitting ? 'Creating Account...' : 'Create Account'}
-            </button>
-          </form>
-
-          <p className="mt-6 text-center text-sm text-slate-600">
-            Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-blue-700 hover:text-blue-600">
-              Sign in
-            </Link>
-          </p>
-        </div>
-      </div>
-    </div>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-1 w-full py-2.5 px-4 rounded-lg bg-[#6B9F94] text-[#111619] font-semibold text-[14px] hover:bg-[#8BB5A9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1B2529] focus-visible:ring-[#6B9F94] disabled:opacity-60 transition-colors duration-150 inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {submitting && <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />}
+            <span>{submitting ? 'Creating Account...' : 'Create Account'}</span>
+          </button>
+        </form>
+      </AuthCard>
+    </AuthLayout>
   );
 }

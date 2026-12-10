@@ -86,7 +86,7 @@ export function DocumentsListPage({ scope }: { scope: DocumentsScope }) {
       actions={
         <Link
           to="/upload"
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--tv-accent-primary)] px-4 py-2 text-sm font-semibold text-[var(--tv-bg-main)] hover:bg-[var(--tv-accent-secondary)] transition-colors"
         >
           <UploadCloud className="h-4 w-4" />
           Upload Document

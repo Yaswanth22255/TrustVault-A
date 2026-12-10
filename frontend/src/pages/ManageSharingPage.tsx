@@ -121,7 +121,7 @@ export function ManageSharingPage() {
       actions={
         <Link
           to={id ? `/documents/${id}/preview` : '/documents/mine'}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] px-3 py-2 text-xs font-medium text-[var(--tv-text-primary)] hover:border-[var(--tv-accent-primary)] hover:text-[var(--tv-accent-secondary)]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Document
@@ -129,32 +129,32 @@ export function ManageSharingPage() {
       }
     >
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-12 text-center text-sm text-[var(--tv-text-secondary)]">
           Loading owner permissions...
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+        <div className="rounded-2xl border border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] p-6 text-sm text-[var(--tv-danger)]">
           {error}
         </div>
       ) : (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <UserPlus className="h-4 w-4 text-blue-700" />
+          <section className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-6 shadow-xs">
+            <h2 className="text-base font-semibold text-[var(--tv-text-primary)] flex items-center gap-2">
+              <UserPlus className="h-4 w-4 text-[var(--tv-accent-primary)]" />
               Grant or Update Recipient Access
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[var(--tv-text-secondary)]">
               Search for a registered TrustVault user and assign VIEW or DOWNLOAD permission.
             </p>
 
             <form onSubmit={handleGrantShare} className="mt-5 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="relative">
-                  <label htmlFor="recipient-search" className="block text-xs font-medium text-slate-700">
+                  <label htmlFor="recipient-search" className="block text-xs font-medium text-[var(--tv-text-primary)]">
                     1. Search Registered User
                   </label>
                   <div className="relative mt-1.5">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--tv-text-muted)]" />
                     <input
                       id="recipient-search"
                       type="text"
@@ -164,11 +164,11 @@ export function ManageSharingPage() {
                         setUserQuery(e.target.value);
                       }}
                       placeholder="Type at least 2 chars of email or name..."
-                      className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                      className="w-full rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] py-2 pl-9 pr-3 text-sm text-[var(--tv-text-primary)] placeholder:text-[var(--tv-text-muted)] focus:border-[var(--tv-accent-primary)] focus:outline-none"
                     />
                   </div>
                   {searchResults.length > 0 && !selectedRecipient && (
-                    <ul className="absolute z-20 mt-1 w-full rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 max-h-52 overflow-auto">
+                    <ul className="absolute z-20 mt-1 w-full rounded-xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] shadow-lg divide-y divide-[var(--tv-border-line)] max-h-52 overflow-auto">
                       {searchResults.map((u) => (
                         <li key={u.id}>
                           <button
@@ -177,10 +177,10 @@ export function ManageSharingPage() {
                               setSelectedRecipient(u);
                               setSearchResults([]);
                             }}
-                            className="w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50"
+                            className="w-full px-4 py-2.5 text-left text-sm hover:bg-[var(--tv-surface-secondary)]"
                           >
-                            <p className="font-medium text-slate-900">{u.displayName}</p>
-                            <p className="text-xs text-slate-500">{u.email}</p>
+                            <p className="font-medium text-[var(--tv-text-primary)]">{u.displayName}</p>
+                            <p className="text-xs text-[var(--tv-text-secondary)]">{u.email}</p>
                           </button>
                         </li>
                       ))}
@@ -189,14 +189,14 @@ export function ManageSharingPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="permission-select" className="block text-xs font-medium text-slate-700">
+                  <label htmlFor="permission-select" className="block text-xs font-medium text-[var(--tv-text-primary)]">
                     2. Permission Level
                   </label>
                   <select
                     id="permission-select"
                     value={permissionLevel}
                     onChange={(e) => setPermissionLevel(e.target.value as SharePermission)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] px-3 py-2 text-sm text-[var(--tv-text-primary)] focus:border-[var(--tv-accent-primary)] focus:outline-none"
                   >
                     <option value="VIEW">VIEW — Inline preview only (download blocked)</option>
                     <option value="DOWNLOAD">DOWNLOAD — Preview and file download</option>
@@ -205,14 +205,14 @@ export function ManageSharingPage() {
               </div>
 
               <div className="flex items-center justify-between pt-2">
-                <span className="text-xs text-slate-500 flex items-center gap-1.5">
-                  <Shield className="h-3.5 w-3.5 text-slate-400" />
+                <span className="text-xs text-[var(--tv-text-secondary)] flex items-center gap-1.5">
+                  <Shield className="h-3.5 w-3.5 text-[var(--tv-accent-secondary)]" />
                   Duplicate active shares for the same user are prevented automatically.
                 </span>
                 <button
                   type="submit"
                   disabled={!selectedRecipient || submitting}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                  className="rounded-lg bg-[var(--tv-accent-primary)] px-4 py-2 text-sm font-semibold text-[var(--tv-bg-main)] hover:bg-[var(--tv-accent-secondary)] disabled:opacity-50"
                 >
                   {submitting ? 'Saving...' : 'Confirm Share'}
                 </button>
@@ -220,20 +220,20 @@ export function ManageSharingPage() {
             </form>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-            <div className="border-b border-slate-200 px-6 py-4">
-              <h2 className="text-base font-semibold text-slate-900">
+          <section className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] shadow-xs overflow-hidden">
+            <div className="border-b border-[var(--tv-border-line)] px-6 py-4">
+              <h2 className="text-base font-semibold text-[var(--tv-text-primary)]">
                 Access Control List ({permissions.length})
               </h2>
             </div>
             {permissions.length === 0 ? (
-              <div className="p-10 text-center text-sm text-slate-500">
+              <div className="p-10 text-center text-sm text-[var(--tv-text-secondary)]">
                 This document is completely private and has never been shared.
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <table className="min-w-full divide-y divide-[var(--tv-border-line)] text-left text-sm">
+                  <thead className="bg-[var(--tv-surface-primary)] text-xs font-semibold uppercase tracking-wider text-[var(--tv-text-muted)]">
                     <tr>
                       <th className="px-6 py-3">Recipient</th>
                       <th className="px-6 py-3">Permission</th>
@@ -242,12 +242,12 @@ export function ManageSharingPage() {
                       <th className="px-6 py-3 text-right">Control</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[var(--tv-border-line)]/70">
                     {permissions.map((perm) => (
                       <tr key={perm.id}>
                         <td className="px-6 py-4">
-                          <p className="font-medium text-slate-900">{perm.recipientName}</p>
-                          <p className="text-xs text-slate-500">{perm.recipientEmail}</p>
+                          <p className="font-medium text-[var(--tv-text-primary)]">{perm.recipientName}</p>
+                          <p className="text-xs text-[var(--tv-text-muted)]">{perm.recipientEmail}</p>
                         </td>
                         <td className="px-6 py-4">
                           <PermissionBadge role={perm.permission} />
@@ -255,7 +255,7 @@ export function ManageSharingPage() {
                         <td className="px-6 py-4">
                           <StatusBadge status={perm.status} />
                         </td>
-                        <td className="px-6 py-4 text-xs text-slate-500">
+                        <td className="px-6 py-4 text-xs text-[var(--tv-text-muted)]">
                           {formatDateTime(perm.revokedAt ?? perm.updatedAt)}
                         </td>
                         <td className="px-6 py-4 text-right">
@@ -263,13 +263,13 @@ export function ManageSharingPage() {
                             <button
                               type="button"
                               onClick={() => setRevokeTarget(perm)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] px-3 py-1.5 text-xs font-medium text-[var(--tv-danger)] hover:bg-[#382023]"
                             >
                               <XCircle className="h-3.5 w-3.5" />
                               Revoke Access
                             </button>
                           ) : (
-                            <span className="text-xs text-slate-400">Revoked</span>
+                            <span className="text-xs text-[var(--tv-text-muted)]">Revoked</span>
                           )}
                         </td>
                       </tr>

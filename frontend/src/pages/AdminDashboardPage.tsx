@@ -23,33 +23,33 @@ export function AdminDashboardPage() {
       subtitle="System-wide audit verification & registered accounts overview (private document bytes remain owner-isolated)"
     >
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-12 text-center text-sm text-[var(--tv-text-secondary)]">
           Loading system telemetry...
         </div>
       ) : error ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+        <div className="rounded-2xl border border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] p-6 text-sm text-[var(--tv-danger)]">
           {error}
         </div>
       ) : overview ? (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="text-xs font-medium text-slate-500">Registered Users</p>
-              <p className="mt-2 text-2xl font-semibold text-slate-900">{overview.totalUsers}</p>
+            <div className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-5">
+              <p className="text-xs font-medium text-[var(--tv-text-secondary)]">Registered Users</p>
+              <p className="mt-2 text-2xl font-semibold text-[var(--tv-text-primary)]">{overview.totalUsers}</p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="text-xs font-medium text-slate-500">Active Documents</p>
-              <p className="mt-2 text-2xl font-semibold text-slate-900">
+            <div className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-5">
+              <p className="text-xs font-medium text-[var(--tv-text-secondary)]">Active Documents</p>
+              <p className="mt-2 text-2xl font-semibold text-[var(--tv-text-primary)]">
                 {overview.activeDocuments}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="text-xs font-medium text-slate-500">Active Shares</p>
-              <p className="mt-2 text-2xl font-semibold text-slate-900">{overview.activeShares}</p>
+            <div className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-5">
+              <p className="text-xs font-medium text-[var(--tv-text-secondary)]">Active Shares</p>
+              <p className="mt-2 text-2xl font-semibold text-[var(--tv-text-primary)]">{overview.activeShares}</p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="text-xs font-medium text-slate-500">Audit Events</p>
-              <p className="mt-2 text-2xl font-semibold text-slate-900">
+            <div className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-5">
+              <p className="text-xs font-medium text-[var(--tv-text-secondary)]">Audit Events</p>
+              <p className="mt-2 text-2xl font-semibold text-[var(--tv-text-primary)]">
                 {overview.totalAuditEvents}
               </p>
             </div>
@@ -58,14 +58,14 @@ export function AdminDashboardPage() {
           <div
             className={`rounded-2xl border p-5 flex items-center gap-3 ${
               overview.chainVerification.valid
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                : 'border-rose-200 bg-rose-50 text-rose-900'
+                ? 'border-[var(--tv-success-border)] bg-[var(--tv-success-bg)] text-[var(--tv-success)]'
+                : 'border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] text-[var(--tv-danger)]'
             }`}
           >
             {overview.chainVerification.valid ? (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              <CheckCircle2 className="h-5 w-5 text-[var(--tv-success)]" />
             ) : (
-              <ShieldAlert className="h-5 w-5 text-rose-600" />
+              <ShieldAlert className="h-5 w-5 text-[var(--tv-danger)]" />
             )}
             <span className="text-sm font-medium">
               {overview.chainVerification.valid
@@ -74,14 +74,14 @@ export function AdminDashboardPage() {
             </span>
           </div>
 
-          <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-            <div className="border-b border-slate-200 px-6 py-4 flex items-center gap-2">
-              <Users className="h-4 w-4 text-slate-500" />
-              <h2 className="text-sm font-semibold text-slate-900">Registered Accounts</h2>
+          <section className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] shadow-xs overflow-hidden">
+            <div className="border-b border-[var(--tv-border-line)] px-6 py-4 flex items-center gap-2">
+              <Users className="h-4 w-4 text-[var(--tv-accent-secondary)]" />
+              <h2 className="text-sm font-semibold text-[var(--tv-text-primary)]">Registered Accounts</h2>
             </div>
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 uppercase">
+              <table className="min-w-full divide-y divide-[var(--tv-border-line)] text-left text-xs">
+                <thead className="bg-[var(--tv-surface-primary)] text-[var(--tv-text-muted)] uppercase">
                   <tr>
                     <th className="px-6 py-3">Name</th>
                     <th className="px-6 py-3">Email</th>
@@ -89,13 +89,13 @@ export function AdminDashboardPage() {
                     <th className="px-6 py-3">Created</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[var(--tv-border-line)]/70">
                   {overview.users.map((u) => (
                     <tr key={u.id}>
-                      <td className="px-6 py-3.5 font-medium text-slate-900">{u.displayName}</td>
-                      <td className="px-6 py-3.5 text-slate-600">{u.email}</td>
-                      <td className="px-6 py-3.5 font-mono">{u.role}</td>
-                      <td className="px-6 py-3.5 text-slate-500">{formatDateTime(u.createdAt)}</td>
+                      <td className="px-6 py-3.5 font-medium text-[var(--tv-text-primary)]">{u.displayName}</td>
+                      <td className="px-6 py-3.5 text-[var(--tv-text-secondary)]">{u.email}</td>
+                      <td className="px-6 py-3.5 font-mono text-[var(--tv-accent-secondary)]">{u.role}</td>
+                      <td className="px-6 py-3.5 text-[var(--tv-text-muted)]">{formatDateTime(u.createdAt)}</td>
                     </tr>
                   ))}
                 </tbody>

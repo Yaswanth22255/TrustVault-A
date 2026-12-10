@@ -83,7 +83,7 @@ export function AuditExplorerPage() {
           type="button"
           onClick={handleVerifyChain}
           disabled={verifying}
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--tv-accent-primary)] px-4 py-2 text-sm font-semibold text-[var(--tv-bg-main)] hover:bg-[var(--tv-accent-secondary)] disabled:opacity-50"
         >
           <RefreshCw className={`h-4 w-4 ${verifying ? 'animate-spin' : ''}`} />
           Verify Hash Chain
@@ -95,20 +95,20 @@ export function AuditExplorerPage() {
           <div
             className={`rounded-2xl border p-5 flex flex-wrap items-center justify-between gap-4 ${
               verification.valid
-                ? 'border-emerald-200 bg-emerald-50/70'
-                : 'border-rose-300 bg-rose-50'
+                ? 'border-[var(--tv-success-border)] bg-[var(--tv-success-bg)]'
+                : 'border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)]'
             }`}
           >
             <div className="flex items-start gap-3">
               {verification.valid ? (
-                <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-6 w-6 text-[var(--tv-success)] shrink-0 mt-0.5" />
               ) : (
-                <ShieldAlert className="h-6 w-6 text-rose-600 shrink-0 mt-0.5" />
+                <ShieldAlert className="h-6 w-6 text-[var(--tv-danger)] shrink-0 mt-0.5" />
               )}
               <div>
                 <h2
                   className={`text-sm font-semibold ${
-                    verification.valid ? 'text-emerald-950' : 'text-rose-950'
+                    verification.valid ? 'text-[var(--tv-text-primary)]' : 'text-[var(--tv-danger)]'
                   }`}
                 >
                   {verification.valid
@@ -117,7 +117,7 @@ export function AuditExplorerPage() {
                 </h2>
                 <p
                   className={`mt-0.5 text-xs ${
-                    verification.valid ? 'text-emerald-800' : 'text-rose-800'
+                    verification.valid ? 'text-[var(--tv-success)]' : 'text-[var(--tv-danger)]'
                   }`}
                 >
                   {verification.valid
@@ -126,8 +126,8 @@ export function AuditExplorerPage() {
                 </p>
               </div>
             </div>
-            <div className="text-right font-mono text-[11px] text-slate-600">
-              <p className="uppercase text-slate-400">Head SHA-256</p>
+            <div className="text-right font-mono text-[11px] text-[var(--tv-text-secondary)]">
+              <p className="uppercase text-[var(--tv-text-muted)]">Head SHA-256</p>
               <p className="break-all max-w-xs">{verification.headHash}</p>
             </div>
           </div>
@@ -135,17 +135,17 @@ export function AuditExplorerPage() {
 
         <form
           onSubmit={handleFilterSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
+          className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-5 shadow-xs grid gap-4 sm:grid-cols-2 lg:grid-cols-5"
         >
           <div>
-            <label htmlFor="audit-action" className="block text-xs font-medium text-slate-600">
+            <label htmlFor="audit-action" className="block text-xs font-medium text-[var(--tv-text-secondary)]">
               Action
             </label>
             <select
               id="audit-action"
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+              className="mt-1 w-full rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] px-3 py-2 text-xs text-[var(--tv-text-primary)]"
             >
               <option value="">All Actions</option>
               {ACTIONS.map((a) => (
@@ -157,7 +157,7 @@ export function AuditExplorerPage() {
           </div>
 
           <div>
-            <label htmlFor="audit-doc-id" className="block text-xs font-medium text-slate-600">
+            <label htmlFor="audit-doc-id" className="block text-xs font-medium text-[var(--tv-text-secondary)]">
               Document UUID
             </label>
             <input
@@ -166,12 +166,12 @@ export function AuditExplorerPage() {
               value={documentIdFilter}
               onChange={(e) => setDocumentIdFilter(e.target.value)}
               placeholder="Optional UUID"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+              className="mt-1 w-full rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] px-3 py-2 text-xs text-[var(--tv-text-primary)] placeholder:text-[var(--tv-text-muted)]"
             />
           </div>
 
           <div>
-            <label htmlFor="audit-user-id" className="block text-xs font-medium text-slate-600">
+            <label htmlFor="audit-user-id" className="block text-xs font-medium text-[var(--tv-text-secondary)]">
               Actor/Target UUID
             </label>
             <input
@@ -180,12 +180,12 @@ export function AuditExplorerPage() {
               value={userIdFilter}
               onChange={(e) => setUserIdFilter(e.target.value)}
               placeholder="Optional UUID"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+              className="mt-1 w-full rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] px-3 py-2 text-xs text-[var(--tv-text-primary)] placeholder:text-[var(--tv-text-muted)]"
             />
           </div>
 
           <div>
-            <label htmlFor="audit-from" className="block text-xs font-medium text-slate-600">
+            <label htmlFor="audit-from" className="block text-xs font-medium text-[var(--tv-text-secondary)]">
               From Date (UTC)
             </label>
             <input
@@ -193,12 +193,12 @@ export function AuditExplorerPage() {
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+              className="mt-1 w-full rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] px-3 py-2 text-xs text-[var(--tv-text-primary)]"
             />
           </div>
 
           <div>
-            <label htmlFor="audit-to" className="block text-xs font-medium text-slate-600">
+            <label htmlFor="audit-to" className="block text-xs font-medium text-[var(--tv-text-secondary)]">
               To Date (UTC)
             </label>
             <input
@@ -206,28 +206,28 @@ export function AuditExplorerPage() {
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900"
+              className="mt-1 w-full rounded-lg border border-[var(--tv-border-line)] bg-[var(--tv-surface-primary)] px-3 py-2 text-xs text-[var(--tv-text-primary)]"
             />
           </div>
         </form>
 
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
+          <div className="rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-12 text-center text-sm text-[var(--tv-text-secondary)]">
             Loading audit events...
           </div>
         ) : error ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+          <div className="rounded-2xl border border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] p-6 text-sm text-[var(--tv-danger)]">
             {error}
           </div>
         ) : events.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
+          <div className="rounded-2xl border border-dashed border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] p-12 text-center text-sm text-[var(--tv-text-secondary)]">
             No matching audit events found for your filter criteria.
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="overflow-hidden rounded-2xl border border-[var(--tv-border-line)] bg-[var(--tv-surface-secondary)] shadow-xs">
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-50 font-semibold uppercase tracking-wider text-slate-500">
+              <table className="min-w-full divide-y divide-[var(--tv-border-line)] text-left text-xs">
+                <thead className="bg-[var(--tv-surface-primary)] font-semibold uppercase tracking-wider text-[var(--tv-text-muted)]">
                   <tr>
                     <th className="px-4 py-3.5">Seq</th>
                     <th className="px-4 py-3.5">Action</th>
@@ -238,46 +238,46 @@ export function AuditExplorerPage() {
                     <th className="px-4 py-3.5">Event Integrity</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[var(--tv-border-line)]/70">
                   {events.map((ev) => (
-                    <tr key={ev.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3.5 font-mono text-slate-500">#{ev.seq}</td>
+                    <tr key={ev.id} className="hover:bg-[var(--tv-surface-primary)]/60">
+                      <td className="px-4 py-3.5 font-mono text-[var(--tv-text-muted)]">#{ev.seq}</td>
                       <td className="px-4 py-3.5">
                         <AuditActionBadge action={ev.action} />
                       </td>
-                      <td className="px-4 py-3.5 text-slate-800">
+                      <td className="px-4 py-3.5 text-[var(--tv-text-primary)]">
                         <p className="font-medium">{ev.actorName ?? 'System'}</p>
-                        <p className="text-[11px] text-slate-500">{ev.actorEmail ?? ev.actorId ?? '—'}</p>
+                        <p className="text-[11px] text-[var(--tv-text-muted)]">{ev.actorEmail ?? ev.actorId ?? '—'}</p>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-800">
+                      <td className="px-4 py-3.5 text-[var(--tv-text-primary)]">
                         {ev.documentFilename ? (
                           <>
                             <p className="font-medium">{ev.documentFilename}</p>
-                            <p className="font-mono text-[10px] text-slate-400">
+                            <p className="font-mono text-[10px] text-[var(--tv-text-muted)]">
                               {ev.documentId?.slice(0, 12)}...
                             </p>
                           </>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-[var(--tv-text-muted)]">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-slate-700">
+                      <td className="px-4 py-3.5 text-[var(--tv-text-secondary)]">
                         {ev.targetEmail ?? ev.targetUserId ?? '—'}
                       </td>
-                      <td className="px-4 py-3.5 text-slate-500 whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-[var(--tv-text-muted)] whitespace-nowrap">
                         {formatDateTime(ev.createdAt)}
                       </td>
                       <td className="px-4 py-3.5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                             verification?.valid
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-rose-50 text-rose-700'
+                              ? 'border-[var(--tv-success-border)] bg-[var(--tv-success-bg)] text-[var(--tv-success)]'
+                              : 'border-[var(--tv-danger-border)] bg-[var(--tv-danger-bg)] text-[var(--tv-danger)]'
                           }`}
                         >
                           {verification?.valid ? 'Chained' : 'Check Chain'}
                         </span>
-                        <p className="mt-0.5 font-mono text-[10px] text-slate-400">
+                        <p className="mt-0.5 font-mono text-[10px] text-[var(--tv-text-muted)]">
                           {ev.eventHash.slice(0, 14)}...
                         </p>
                       </td>
