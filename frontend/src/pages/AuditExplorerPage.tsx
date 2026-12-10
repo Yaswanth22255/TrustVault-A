@@ -7,7 +7,16 @@ import { apiRequest, ApiError } from '../lib/apiClient';
 import type { AuditAction, AuditChainVerification, AuditEventItem } from '../types/api';
 import { formatDateTime } from '../utils/format';
 
-const ACTIONS: AuditAction[] = ['LOGIN', 'UPLOAD', 'SHARE', 'REVOKE', 'VIEW', 'DOWNLOAD', 'DELETE'];
+const ACTIONS: AuditAction[] = [
+  'LOGIN',
+  'UPLOAD',
+  'SHARE',
+  'REVOKE',
+  'VIEW',
+  'DOWNLOAD',
+  'DELETE',
+  'ADMIN_INSPECT',
+];
 
 export function AuditExplorerPage() {
   const { notify } = useToast();
@@ -35,10 +44,8 @@ export function AuditExplorerPage() {
       if (fromDate) qs.set('fromDate', new Date(`${fromDate}T00:00:00.000Z`).toISOString());
       if (toDate) qs.set('toDate', new Date(`${toDate}T23:59:59.999Z`).toISOString());
 
-      const [eventsRes, verifyRes] = await Promise.all([
-        apiRequest<{ events: AuditEventItem[] }>(`/api/audit/events?${qs.toString()}`),
-        apiRequest<{ verification: AuditChainVerification }>('/api/audit/verify'),
-      ]);
+      const eventsRes = await apiRequest<{ events: AuditEventItem[] }>(`/api/audit/events?${qs.toString()}`);
+      const verifyRes = await apiRequest<{ verification: AuditChainVerification }>('/api/audit/verify');
       setEvents(eventsRes.events);
       setVerification(verifyRes.verification);
     } catch (err) {

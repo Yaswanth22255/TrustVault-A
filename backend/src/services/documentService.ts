@@ -19,7 +19,7 @@ export interface DocumentSummaryDto {
   ownerName: string;
   createdAt: string;
   updatedAt: string;
-  effectiveRole: 'OWNER' | SharePermission;
+  effectiveRole: 'OWNER' | 'ADMIN' | SharePermission;
   canView: boolean;
   canDownload: boolean;
   canManage: boolean;
@@ -31,17 +31,34 @@ export interface DocumentContentResult {
   buffer: Buffer;
 }
 
+interface DocumentAuthCapabilities {
+  effectiveRole: 'OWNER' | 'ADMIN' | SharePermission;
+  canView?: boolean;
+  canDownload?: boolean;
+  canManage?: boolean;
+}
+
 function toDocumentDto(
   row: DocumentRow & {
     owner_email: string;
     owner_name: string;
     active_share_count?: string | number;
   },
-  effectiveRole: 'OWNER' | SharePermission,
+  auth: 'OWNER' | SharePermission | DocumentAuthCapabilities,
 ): DocumentSummaryDto {
-  const canManage = effectiveRole === 'OWNER';
-  const canDownload = effectiveRole === 'OWNER' || effectiveRole === 'DOWNLOAD';
-  const canView = true;
+  const effectiveRole = typeof auth === 'string' ? auth : auth.effectiveRole;
+  const canManage =
+    typeof auth === 'string'
+      ? effectiveRole === 'OWNER'
+      : auth.canManage ?? (effectiveRole === 'OWNER' || effectiveRole === 'ADMIN');
+  const canDownload =
+    typeof auth === 'string'
+      ? effectiveRole === 'OWNER' || effectiveRole === 'DOWNLOAD'
+      : auth.canDownload ?? (effectiveRole === 'OWNER' || effectiveRole === 'DOWNLOAD');
+  const canView =
+    typeof auth === 'string'
+      ? true
+      : auth.canView ?? effectiveRole !== 'ADMIN';
 
   return {
     id: row.id,
@@ -220,7 +237,7 @@ export class DocumentService {
   }
 
   async getDocumentMetadata(user: PublicUser, documentId: string): Promise<DocumentSummaryDto> {
-    const authzCtx = await this.authz.authorizeDocument(user, documentId, 'VIEW');
+    const authzCtx = await this.authz.authorizeDocument(user, documentId, 'METADATA');
 
     let activeShareCount = 0;
     if (authzCtx.canManage) {
@@ -236,7 +253,12 @@ export class DocumentService {
         ...authzCtx.document,
         active_share_count: activeShareCount,
       },
-      authzCtx.effectiveRole,
+      {
+        effectiveRole: authzCtx.effectiveRole,
+        canView: authzCtx.canView,
+        canDownload: authzCtx.canDownload,
+        canManage: authzCtx.canManage,
+      },
     );
   }
 
@@ -288,7 +310,12 @@ export class DocumentService {
     });
 
     return {
-      document: toDocumentDto(authzCtx.document, authzCtx.effectiveRole),
+      document: toDocumentDto(authzCtx.document, {
+        effectiveRole: authzCtx.effectiveRole,
+        canView: authzCtx.canView,
+        canDownload: authzCtx.canDownload,
+        canManage: authzCtx.canManage,
+      }),
       buffer,
     };
   }
@@ -300,9 +327,9 @@ export class DocumentService {
       const updated = await tx.query<{ id: string }>(
         `UPDATE documents
          SET deleted_at = now(), updated_at = now()
-         WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL
+         WHERE id = $1 AND deleted_at IS NULL
          RETURNING id`,
-        [documentId, user.id],
+        [documentId],
       );
 
       if (updated.rowCount === 0) {
@@ -325,6 +352,8 @@ export class DocumentService {
         documentId,
         metadata: {
           filename: authzCtx.document.original_filename,
+          actedAsAdmin: user.id !== authzCtx.document.owner_id,
+          documentOwnerId: authzCtx.document.owner_id,
         },
       });
     });

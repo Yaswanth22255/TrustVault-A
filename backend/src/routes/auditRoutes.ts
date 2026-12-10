@@ -5,7 +5,9 @@ import type { AuditQueryService } from '../services/auditQueryService.js';
 import type { AuditService } from '../services/auditService.js';
 
 const auditFilterSchema = z.object({
-  action: z.enum(['LOGIN', 'UPLOAD', 'SHARE', 'REVOKE', 'VIEW', 'DOWNLOAD', 'DELETE']).optional(),
+  action: z
+    .enum(['LOGIN', 'UPLOAD', 'SHARE', 'REVOKE', 'VIEW', 'DOWNLOAD', 'DELETE', 'ADMIN_INSPECT'])
+    .optional(),
   documentId: z.string().uuid().optional(),
   userId: z.string().uuid().optional(),
   fromDate: z.string().datetime().optional(),
@@ -34,7 +36,22 @@ export function createAuditRouter(params: {
         toDate: req.query.toDate || undefined,
         limit: req.query.limit || undefined,
       });
-      const events = await auditQueryService.listAuditEvents(req.auth!.user, parsed);
+      const user = req.auth!.user;
+      if (user.role === 'ADMIN') {
+        await auditService.recordEvent(db, {
+          actorId: user.id,
+          action: 'ADMIN_INSPECT',
+          documentId: parsed.documentId ?? null,
+          targetUserId: parsed.userId ?? null,
+          metadata: {
+            scope: 'AUDIT_EVENTS',
+            actionFilter: parsed.action ?? null,
+            fromDate: parsed.fromDate ?? null,
+            toDate: parsed.toDate ?? null,
+          },
+        });
+      }
+      const events = await auditQueryService.listAuditEvents(user, parsed);
       res.status(200).json({ events });
     } catch (err) {
       next(err);

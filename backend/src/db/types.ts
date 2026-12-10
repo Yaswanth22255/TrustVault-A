@@ -8,7 +8,8 @@ export type AuditAction =
   | 'REVOKE'
   | 'VIEW'
   | 'DOWNLOAD'
-  | 'DELETE';
+  | 'DELETE'
+  | 'ADMIN_INSPECT';
 
 export interface DbQueryResult<T = Record<string, unknown>> {
   rows: T[];

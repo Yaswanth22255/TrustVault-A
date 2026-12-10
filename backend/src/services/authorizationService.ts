@@ -3,11 +3,11 @@ import type { Database, DocumentRow, SharePermission } from '../db/types.js';
 import { ForbiddenError } from '../utils/errors.js';
 import type { PublicUser } from './authService.js';
 
-export type DocumentCapability = 'VIEW' | 'DOWNLOAD' | 'MANAGE';
+export type DocumentCapability = 'VIEW' | 'DOWNLOAD' | 'MANAGE' | 'METADATA';
 
 export interface DocumentAuthorizationContext {
   document: DocumentRow & { owner_email: string; owner_name: string };
-  effectiveRole: 'OWNER' | SharePermission;
+  effectiveRole: 'OWNER' | 'ADMIN' | SharePermission;
   canView: boolean;
   canDownload: boolean;
   canManage: boolean;
@@ -22,6 +22,12 @@ export class AuthorizationService {
    * Centralised live server-side authorisation check (G1, G2, G3, G4).
    * Always queries the current database state (never cached, never relies on URL/token claims).
    * Uses uniform non-disclosing 403 Forbidden for unauthorized or nonexistent documents.
+   *
+   * Policy:
+   * - Owner: VIEW, DOWNLOAD, MANAGE, METADATA
+   * - ADMIN: MANAGE and METADATA across documents, but NO automatic VIEW/DOWNLOAD of file contents
+   *   unless also granted an explicit active share permission.
+   * - Active share recipient: VIEW (and DOWNLOAD if permission === 'DOWNLOAD'), METADATA; never MANAGE.
    */
   async authorizeDocument(
     user: PublicUser,
@@ -56,7 +62,6 @@ export class AuthorizationService {
       };
     }
 
-    // Active share permission check at exact request time (G2: immediate revocation)
     const permRes = await this.db.query<{ permission: SharePermission }>(
       `SELECT permission
        FROM document_permissions
@@ -66,26 +71,40 @@ export class AuthorizationService {
       [documentId, user.id],
     );
 
-    if (permRes.rowCount === 0) {
+    const activePermission = permRes.rowCount > 0 ? permRes.rows[0].permission : null;
+    const isAdmin = user.role === 'ADMIN';
+
+    if (!activePermission && !isAdmin) {
       throw new ForbiddenError('You are not authorised to access this document');
     }
 
-    const permission = permRes.rows[0].permission;
-    const canView = true;
-    const canDownload = permission === 'DOWNLOAD';
-    const canManage = false;
+    const canView = activePermission !== null;
+    const canDownload = activePermission === 'DOWNLOAD';
+    const canManage = isAdmin;
 
-    if (requiredCapability === 'MANAGE') {
-      throw new ForbiddenError('Only the document owner can manage sharing or delete this document');
+    if (requiredCapability === 'MANAGE' && !canManage) {
+      throw new ForbiddenError('Only the document owner or an authorised administrator can perform this action');
+    }
+
+    if (requiredCapability === 'VIEW' && !canView) {
+      throw new ForbiddenError(
+        isAdmin
+          ? 'Administrators do not have automatic permission to view confidential document contents'
+          : 'You are not authorised to access this document',
+      );
     }
 
     if (requiredCapability === 'DOWNLOAD' && !canDownload) {
-      throw new ForbiddenError('Your permission level (VIEW) does not allow downloading this document');
+      throw new ForbiddenError(
+        isAdmin && !activePermission
+          ? 'Administrators do not have automatic permission to download confidential document contents'
+          : 'Your permission level (VIEW) does not allow downloading this document',
+      );
     }
 
     return {
       document,
-      effectiveRole: permission,
+      effectiveRole: activePermission ?? 'ADMIN',
       canView,
       canDownload,
       canManage,

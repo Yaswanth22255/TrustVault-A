@@ -145,8 +145,11 @@ export class SharingService {
           targetUserId: recipient.id,
           metadata: {
             permission: input.permission,
+            newPermission: input.permission,
             previousPermission: current.permission,
             mode: 'UPDATED',
+            actedAsAdmin: user.id !== authzCtx.document.owner_id,
+            documentOwnerId: authzCtx.document.owner_id,
           },
         });
       } else {
@@ -167,7 +170,11 @@ export class SharingService {
           targetUserId: recipient.id,
           metadata: {
             permission: input.permission,
+            newPermission: input.permission,
+            previousPermission: null,
             mode: 'GRANTED',
+            actedAsAdmin: user.id !== authzCtx.document.owner_id,
+            documentOwnerId: authzCtx.document.owner_id,
           },
         });
       }
@@ -194,7 +201,7 @@ export class SharingService {
     documentId: string,
     recipientId: string,
   ): Promise<void> {
-    await this.authz.authorizeDocument(user, documentId, 'MANAGE');
+    const authzCtx = await this.authz.authorizeDocument(user, documentId, 'MANAGE');
 
     await this.db.withTransaction(async (tx) => {
       const revoked = await tx.query<DocumentPermissionRow>(
@@ -221,6 +228,9 @@ export class SharingService {
         targetUserId: recipientId,
         metadata: {
           previousPermission: revoked.rows[0].permission,
+          newPermission: null,
+          actedAsAdmin: user.id !== authzCtx.document.owner_id,
+          documentOwnerId: authzCtx.document.owner_id,
         },
       });
     });

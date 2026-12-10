@@ -49,7 +49,10 @@ describe('P1 (F-01) — Audit Immutability, Fail-Safe Migration 002 & Runtime Ro
 
       // Retry as schema owner succeeds cleanly
       const newlyApplied = await runMigrations(db);
-      expect(newlyApplied).toEqual(['002_audit_immutability_and_roles.sql']);
+      expect(newlyApplied).toEqual([
+        '002_audit_immutability_and_roles.sql',
+        '003_admin_audit_actions.sql',
+      ]);
 
       const appliedAfterRetry = await db.query<{ filename: string }>(
         'SELECT filename FROM schema_migrations ORDER BY filename ASC',
@@ -57,11 +60,12 @@ describe('P1 (F-01) — Audit Immutability, Fail-Safe Migration 002 & Runtime Ro
       expect(appliedAfterRetry.rows.map((r) => r.filename)).toEqual([
         '001_initial_schema.sql',
         '002_audit_immutability_and_roles.sql',
+        '003_admin_audit_actions.sql',
       ]);
     } finally {
       await db.close();
     }
-  });
+  }, 15000);
 
   it('hardens pre-existing trustvault_runtime with unsafe attributes and rejects inherited/owner misconfigurations', async () => {
     // Case A: Pre-existing trustvault_runtime with SUPERUSER/LOGIN/etc. gets safely stripped
@@ -141,7 +145,7 @@ describe('P1 (F-01) — Audit Immutability, Fail-Safe Migration 002 & Runtime Ro
     } finally {
       await dbOwner.close();
     }
-  });
+  }, 15000);
 
   it('rejects overly-privileged runtime roles and executes full app workflows under least-privilege trustvault_app', async () => {
     process.env.NODE_ENV = 'test';

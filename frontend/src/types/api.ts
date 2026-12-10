@@ -7,7 +7,8 @@ export type AuditAction =
   | 'REVOKE'
   | 'VIEW'
   | 'DOWNLOAD'
-  | 'DELETE';
+  | 'DELETE'
+  | 'ADMIN_INSPECT';
 
 export interface User {
   id: string;
@@ -28,7 +29,7 @@ export interface DocumentItem {
   ownerName: string;
   createdAt: string;
   updatedAt: string;
-  effectiveRole: 'OWNER' | SharePermission;
+  effectiveRole: 'OWNER' | 'ADMIN' | SharePermission;
   canView: boolean;
   canDownload: boolean;
   canManage: boolean;
@@ -96,6 +97,18 @@ export interface DashboardSummary {
   recentSecurityEvents: AuditEventItem[];
 }
 
+export interface AdminManagedDocument {
+  id: string;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  ownerId: string;
+  ownerEmail: string;
+  ownerName: string;
+  activeShareCount: number;
+  createdAt: string;
+}
+
 export interface AdminOverview {
   totalUsers: number;
   activeDocuments: number;
@@ -103,4 +116,5 @@ export interface AdminOverview {
   totalAuditEvents: number;
   chainVerification: AuditChainVerification;
   users: User[];
+  documents: AdminManagedDocument[];
 }

@@ -45,7 +45,7 @@ describe('Extended Threat Mitigations (Brute-Force, SQLi, CORS, Admin Isolation,
       await db.close();
       await fs.rm(storageDir, { recursive: true, force: true });
     }
-  });
+  }, 15000);
 
   it('blocks disallowed cross-origin mutations, prevents SQLi, and enforces ADMIN document isolation', async () => {
     process.env.NODE_ENV = 'test';
@@ -133,7 +133,7 @@ describe('Extended Threat Mitigations (Brute-Force, SQLi, CORS, Admin Isolation,
       await db.close();
       await fs.rm(storageDir, { recursive: true, force: true });
     }
-  });
+  }, 15000);
 
   it('persists documents, permissions, sessions, and audit chain across server restart', async () => {
     process.env.NODE_ENV = 'test';

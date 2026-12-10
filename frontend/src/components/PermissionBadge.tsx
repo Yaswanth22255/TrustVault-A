@@ -1,12 +1,20 @@
 import { Eye, Download, Shield, Ban, CheckCircle2 } from 'lucide-react';
 import type { AuditAction, SharePermission } from '../types/api';
 
-export function PermissionBadge({ role }: { role: 'OWNER' | SharePermission }) {
+export function PermissionBadge({ role }: { role: 'OWNER' | 'ADMIN' | SharePermission }) {
   if (role === 'OWNER') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tv-accent-primary)]/40 bg-[var(--tv-accent-primary)]/15 px-2.5 py-0.5 text-xs font-medium text-[var(--tv-accent-secondary)]">
         <Shield className="w-3 h-3" />
         Owner
+      </span>
+    );
+  }
+  if (role === 'ADMIN') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tv-warning-border)] bg-[var(--tv-warning-bg)] px-2.5 py-0.5 text-xs font-medium text-[var(--tv-warning)]">
+        <Shield className="w-3 h-3" />
+        Admin Manager
       </span>
     );
   }
@@ -51,6 +59,7 @@ const ACTION_STYLES: Record<AuditAction, string> = {
   VIEW: 'bg-[var(--tv-success-bg)] text-[var(--tv-success)] border-[var(--tv-success-border)]',
   DOWNLOAD: 'bg-[#15292E] text-[#7DD3FC] border-[#294D56]',
   DELETE: 'bg-[var(--tv-danger-bg)] text-[var(--tv-danger)] border-[var(--tv-danger-border)]',
+  ADMIN_INSPECT: 'bg-[#202B2F] text-[#B8D8CE] border-[#39514C]',
 };
 
 export function AuditActionBadge({ action }: { action: AuditAction }) {
