@@ -1,17 +1,27 @@
+import path from 'node:path';
 import { createApp } from './app.js';
 import { config } from './config.js';
 import { createPgDatabase } from './db/database.js';
 import { runMigrations } from './db/migrate.js';
+import { PgliteDatabase } from './db/pgliteDatabase.js';
 import { seedBootstrapAdmin } from './db/seedAdmin.js';
+import type { Database } from './db/types.js';
 import { createStorageProvider } from './storage/createStorageProvider.js';
 import { logger } from './utils/logger.js';
 
 async function main(): Promise<void> {
-  if (!config.databaseUrl) {
-    throw new Error('DATABASE_URL is required to start the TrustVault server');
+  let db: Database;
+  if (config.databaseUrl) {
+    db = createPgDatabase(config.databaseUrl, config.databaseSsl);
+  } else if (config.nodeEnv !== 'production') {
+    const pgliteDir = path.resolve('./.pglite_data');
+    logger.info('No DATABASE_URL set in development; using persistent local PGlite PostgreSQL', {
+      dataDir: pgliteDir,
+    });
+    db = new PgliteDatabase(pgliteDir);
+  } else {
+    throw new Error('DATABASE_URL is required in production');
   }
-
-  const db = createPgDatabase(config.databaseUrl, config.databaseSsl);
   const applied = await runMigrations(db);
   if (applied.length > 0) {
     logger.info('Applied database migrations on startup', { migrations: applied });

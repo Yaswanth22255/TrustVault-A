@@ -1,56 +1,16 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
 import { createApp } from '../../src/app.js';
 import { loadConfig, type AppConfig } from '../../src/config.js';
 import { createPgDatabase } from '../../src/db/database.js';
 import { runMigrations } from '../../src/db/migrate.js';
-import type { Database, DbClient, DbQueryResult } from '../../src/db/types.js';
+import { PgliteDatabase } from '../../src/db/pgliteDatabase.js';
+import type { Database } from '../../src/db/types.js';
 import { LocalPrivateStorage } from '../../src/storage/localPrivateStorage.js';
 import type { Express } from 'express';
 
-export class PgliteDatabase implements Database {
-  private readonly pg: PGlite;
-
-  constructor() {
-    this.pg = new PGlite();
-  }
-
-  async query<T = Record<string, unknown>>(
-    sql: string,
-    params: unknown[] = [],
-  ): Promise<DbQueryResult<T>> {
-    const res = await this.pg.query<T>(sql, params);
-    return {
-      rows: res.rows,
-      rowCount: res.rows.length > 0 ? res.rows.length : (res.affectedRows ?? 0),
-    };
-  }
-
-  async exec(sql: string): Promise<void> {
-    await this.pg.exec(sql);
-  }
-
-  async withTransaction<T>(fn: (tx: DbClient) => Promise<T>): Promise<T> {
-    return this.pg.transaction(async (tx) => {
-      const txClient: DbClient = {
-        async query<R = Record<string, unknown>>(sql: string, params: unknown[] = []) {
-          const res = await tx.query<R>(sql, params);
-          return {
-            rows: res.rows,
-            rowCount: res.rows.length > 0 ? res.rows.length : (res.affectedRows ?? 0),
-          };
-        },
-      };
-      return fn(txClient);
-    });
-  }
-
-  async close(): Promise<void> {
-    await this.pg.close();
-  }
-}
+export { PgliteDatabase };
 
 export interface TestHarness {
   app: Express;

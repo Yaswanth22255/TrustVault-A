@@ -12,6 +12,8 @@ coverage/
 # Private local storage (must never be committed)
 .private_storage/
 backend/.private_storage/
+.pglite_data/
+backend/.pglite_data/
 
 # Logs & OS artifacts
 *.log
