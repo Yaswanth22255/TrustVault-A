@@ -1,0 +1,22 @@
+{
+  "name": "trustvault",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TrustVault — Secure Document Sharing & Tamper-Evident Audit Platform",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace=backend run dev",
+    "dev:frontend": "npm --workspace=frontend run dev",
+    "build": "npm --workspace=frontend run build && npm --workspace=backend run build",
+    "migrate": "npm --workspace=backend run migrate",
+    "test": "npm --workspace=backend test",
+    "test:acceptance": "npm --workspace=backend run test:acceptance",
+    "start": "npm --workspace=backend run start"
+  },
+  "dependencies": {
+    "trustvault": "file:"
+  }
+}

@@ -1,0 +1,19 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies & builds
+node_modules/
+dist/
+build/
+coverage/
+
+# Private local storage (must never be committed)
+.private_storage/
+backend/.private_storage/
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db

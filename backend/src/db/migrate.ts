@@ -1,0 +1,61 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Database } from './types.js';
+import { createPgDatabase } from './database.js';
+import { config } from '../config.js';
+import { logger } from '../utils/logger.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export async function runMigrations(db: Database): Promise<string[]> {
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      filename VARCHAR(255) PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+
+  const migrationsDir = path.join(__dirname, 'migrations');
+  const files = (await fs.readdir(migrationsDir))
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+
+  const appliedResult = await db.query<{ filename: string }>(
+    'SELECT filename FROM schema_migrations',
+  );
+  const applied = new Set(appliedResult.rows.map((r) => r.filename));
+
+  const newlyApplied: string[] = [];
+  for (const file of files) {
+    if (applied.has(file)) continue;
+    const sql = await fs.readFile(path.join(migrationsDir, file), 'utf8');
+    await db.exec(sql);
+    await db.query('INSERT INTO schema_migrations (filename) VALUES ($1)', [file]);
+    newlyApplied.push(file);
+  }
+
+  return newlyApplied;
+}
+
+// CLI execution: `npm run migrate`
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+if (isMain) {
+  if (!config.databaseUrl) {
+    console.error('ERROR: DATABASE_URL is required to run migrations.');
+    process.exit(1);
+  }
+  const db = createPgDatabase(config.databaseUrl, config.databaseSsl);
+  try {
+    const applied = await runMigrations(db);
+    logger.info('Database migrations complete', { newlyApplied: applied });
+    console.log(
+      applied.length > 0
+        ? `Applied migrations: ${applied.join(', ')}`
+        : 'All migrations already applied.',
+    );
+  } finally {
+    await db.close();
+  }
+}
