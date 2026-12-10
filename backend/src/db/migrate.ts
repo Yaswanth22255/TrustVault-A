@@ -3,7 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Database } from './types.js';
 import { createPgDatabase } from './database.js';
-import { PgliteDatabase } from './pgliteDatabase.js';
 import { config } from '../config.js';
 import { logger } from '../utils/logger.js';
 
@@ -50,6 +49,7 @@ if (isMain) {
   if (targetUrl) {
     db = createPgDatabase(targetUrl, config.databaseSsl);
   } else if (config.nodeEnv !== 'production') {
+    const { PgliteDatabase } = await import('./pgliteDatabase.js');
     db = new PgliteDatabase(path.resolve('./.pglite_data'));
   } else {
     console.error('ERROR: MIGRATION_DATABASE_URL or DATABASE_URL is required to run migrations in production.');

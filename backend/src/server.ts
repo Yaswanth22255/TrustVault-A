@@ -3,7 +3,6 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import { createPgDatabase } from './db/database.js';
 import { runMigrations } from './db/migrate.js';
-import { PgliteDatabase } from './db/pgliteDatabase.js';
 import { verifyRuntimeRoleLeastPrivilege } from './db/roleVerification.js';
 import { seedBootstrapAdmin } from './db/seedAdmin.js';
 import type { Database } from './db/types.js';
@@ -46,6 +45,7 @@ async function main(): Promise<void> {
     logger.info('No DATABASE_URL set in development; using persistent local PGlite PostgreSQL', {
       dataDir: pgliteDir,
     });
+    const { PgliteDatabase } = await import('./db/pgliteDatabase.js');
     db = new PgliteDatabase(pgliteDir);
   } else {
     throw new Error('DATABASE_URL is required in production');
