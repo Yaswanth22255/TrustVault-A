@@ -103,17 +103,65 @@ export interface AppConfig {
   };
 }
 
+function parseStrictOrigin(rawOrigin: string, label: string, requireHttpsNonLocal: boolean): string {
+  const trimmed = rawOrigin.trim();
+  if (!trimmed || trimmed.includes('*')) {
+    throw new Error(`${label} must be an explicit origin without wildcards`);
+  }
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new Error(`${label} contains an invalid URL: ${trimmed}`);
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`${label} must use http or https scheme`);
+  }
+  if (url.origin !== trimmed) {
+    throw new Error(`${label} must be a clean origin without path, query, hash, or trailing slash: ${trimmed}`);
+  }
+  if (requireHttpsNonLocal) {
+    if (url.protocol !== 'https:') {
+      throw new Error(`${label} must use https:// in production: ${trimmed}`);
+    }
+    const host = url.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host === '0.0.0.0') {
+      throw new Error(`${label} cannot point to localhost or loopback addresses in production: ${trimmed}`);
+    }
+  }
+  return url.origin;
+}
+
 export function loadConfig(overrides: Partial<Record<string, string | undefined>> = {}): AppConfig {
-  const parsed = envSchema.parse({ ...process.env, ...overrides });
+  const rawEnv = { ...process.env, ...overrides };
+  const parsed = envSchema.parse(rawEnv);
+  const isProd = parsed.NODE_ENV === 'production';
 
   const cookieSecure =
     parsed.COOKIE_SECURE !== undefined
       ? parsed.COOKIE_SECURE === 'true'
-      : parsed.NODE_ENV === 'production';
+      : isProd;
 
-  if (parsed.NODE_ENV === 'production' && !parsed.DATABASE_URL) {
+  if (parsed.COOKIE_SAME_SITE === 'none' && !cookieSecure) {
+    throw new Error('COOKIE_SAME_SITE=none requires COOKIE_SECURE=true');
+  }
+
+  if (isProd && !cookieSecure) {
+    throw new Error('COOKIE_SECURE=false is not permitted in production');
+  }
+
+  if (isProd && !parsed.DATABASE_URL) {
     throw new Error('DATABASE_URL is required in production');
   }
+
+  if (isProd && !rawEnv.APP_ORIGIN?.trim()) {
+    throw new Error('APP_ORIGIN must be explicitly configured in production');
+  }
+  if (isProd && !rawEnv.CORS_ALLOWED_ORIGINS?.trim()) {
+    throw new Error('CORS_ALLOWED_ORIGINS must be explicitly configured in production');
+  }
+
+  const appOrigin = parseStrictOrigin(parsed.APP_ORIGIN, 'APP_ORIGIN', isProd);
 
   if (parsed.STORAGE_PROVIDER === 's3') {
     if (!parsed.S3_BUCKET || !parsed.S3_ACCESS_KEY_ID || !parsed.S3_SECRET_ACCESS_KEY) {
@@ -123,14 +171,20 @@ export function loadConfig(overrides: Partial<Record<string, string | undefined>
     }
   }
 
-  const corsAllowedOrigins = parsed.CORS_ALLOWED_ORIGINS.split(',')
+  const rawCorsEntries = parsed.CORS_ALLOWED_ORIGINS.split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+  if (rawCorsEntries.length === 0) {
+    throw new Error('CORS_ALLOWED_ORIGINS must include at least one allowed origin');
+  }
+  const corsAllowedOrigins = rawCorsEntries.map((origin) =>
+    parseStrictOrigin(origin, 'CORS_ALLOWED_ORIGINS', isProd),
+  );
 
   return {
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,
-    appOrigin: parsed.APP_ORIGIN,
+    appOrigin,
     serveFrontend: parsed.SERVE_FRONTEND ?? parsed.NODE_ENV === 'production',
     trustProxy: parsed.TRUST_PROXY,
     databaseUrl: parsed.DATABASE_URL,
