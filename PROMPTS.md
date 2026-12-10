@@ -63,3 +63,54 @@ This document records genuine, dated AI-assisted development sessions for **Trus
 - **What Was Incorrect, Incomplete, or Risky:** Relying solely on in-process `supertest` leaves live HTTP cookie behavior, reverse-proxy/TLS behavior, and external deployment verification untested.
 - **What Was Changed and Why:** Added `backend/tests/acceptance/securityAcceptance.test.ts` (`HttpCookieClient` over standard `fetch`, supporting `TARGET_BASE_URL` for live deployments and ephemeral local HTTP binding otherwise) and `backend/tests/security/extendedThreats.test.ts` (testing `429` rate limiting, CORS origin blocking, SQLi safety, `ADMIN` document isolation, and restart persistence). Executed `npm test`: `3/3` files, `26/26` tests passed locally.
 - **Related Git Commit:** `5d3a666`
+
+
+---
+
+## Entry 7 — Fail-Safe Migration `002`, `TRUNCATE` Protection & Runtime Role Separation (Security / F-01)
+- **Date:** 2026-12-10
+- **Task Assigned to AI:** Add database-level `TRUNCATE` protection on `audit_events`, separate schema-owner migrations from least-privilege runtime DB execution, and make migration `002` fail safely.
+- **What the AI Generated:** First iteration `002_audit_immutability_and_roles.sql` (`09b717b`) wrapped role creation/grants in exception handlers that caught `insufficient_privilege` with `RAISE NOTICE` and left `render.yaml` pointing runtime `DATABASE_URL` directly at the DB owner connection string.
+- **What Was Incorrect, Incomplete, or Risky:** Swallowing `insufficient_privilege` caused incomplete role provisioning to be recorded in `schema_migrations` as applied, pre-existing `trustvault_runtime` attributes/memberships were not verified, and production startup did not separate `MIGRATION_DATABASE_URL` from a least-privilege `trustvault_app` `DATABASE_URL`.
+- **What Was Changed and Why:** Replaced exception swallowing with fail-fast transactions and validation in `002_audit_immutability_and_roles.sql`, added `backend/src/db/roleVerification.ts` (`verifyRuntimeRoleLeastPrivilege`) and `MIGRATION_DATABASE_URL` support in `config.ts`/`server.ts`, updated `render.yaml`, and added negative migration/role tests in `backend/tests/security/auditRoleHardening.test.ts` (explicitly noting real external PostgreSQL server testing remains `BLOCKED` locally without an external DB instance).
+- **Related Git Commit:** `09b717b`, `46ad6da`
+
+---
+
+## Entry 8 — Stitch Network Authentication UI & Application-Wide Dark Palette
+- **Date:** 2026-12-10
+- **Task Assigned to AI:** Integrate the Google Stitch authentication visual design into `LoginPage.tsx` and `SignUpPage.tsx` and unify the dark palette across the TrustVault frontend without altering backend security controls.
+- **What the AI Generated:** The supplied Stitch HTML prototype (`stitch_designs/trustvault_full_screen_network_auth/code.html`) included simulated client-side `setTimeout` authentication and decorative security claims (`AES-256-GCM`, `Zero-Knowledge`).
+- **What Was Incorrect, Incomplete, or Risky:** Retaining simulated `setTimeout` login or claiming unverified client-side end-to-end encryption / `AES-256-GCM` would misrepresent actual server-mediated TrustVault security guarantees (`Argon2id` + `HttpOnly` session cookies + server-side SHA-256 checksums & authorization).
+- **What Was Changed and Why:** Rebuilt the animated SVG/CSS network canvas (`AuthBackground.tsx`, `AuthLayout.tsx`, `AuthCard.tsx`, `auth.css`) strictly as presentation components behind the real `useAuth()` forms (`LoginPage.tsx`, `SignUpPage.tsx`), omitted unverified cryptographic copy and non-existent password-reset links, unified CSS custom properties (`#111619`, `#1B2529`, `#222E32`, `#6B9F94`), and verified with `npm run build` + `git rm --cached frontend/tsconfig.tsbuildinfo`.
+- **Related Git Commit:** `8ce405f`, `1853263`
+
+---
+
+## Entry 9 — Administrator Governance Permissions Without Silent Content Access (Security / F-04 & G4)
+- **Date:** 2026-12-10
+- **Task Assigned to AI:** Implement the hackathon administrator policy: allow `ADMIN` to share, modify permissions, revoke, delete documents, and inspect system-wide overview/audit records while strictly withholding automatic access to document contents.
+- **What the AI Generated:** Earlier `AuthorizationService` rejected `ADMIN` on `MANAGE` operations, `DocumentService.deleteDocument()` filtered `WHERE owner_id = $2`, and `/api/admin/overview` did not record `ADMIN_INSPECT` audit events or expose a metadata-only governance table.
+- **What Was Incorrect, Incomplete, or Risky:** Blocking legitimate `ADMIN` governance diverged from G4 requirements, while naively mapping `effectiveRole === 'ADMIN'` to `toDocumentDto()` risked leaking `canView: true` or failing to audit administrative overview/audit inspections.
+- **What Was Changed and Why:** Added migration `003_admin_audit_actions.sql` (`ADMIN_INSPECT`), decoupled `canManage`/`canMetadata` from `canView`/`canDownload` in `AuthorizationService` and `DocumentService`, logged before/after metadata (`actedAsAdmin`, `previousPermission`, `newPermission`) across `SHARE`/`REVOKE`/`DELETE`, audited `ADMIN_INSPECT` on `/api/admin/overview` and admin `/api/audit/events` reads, and verified in `backend/tests/security/adminControls.test.ts`.
+- **Related Git Commit:** `50ba0ee`
+
+---
+
+## Entry 10 — Concurrency `23505` Handling, Proxy/Account Rate Limiting, Full-Buffer Validation & Read Integrity (Security / F-02, F-03, F-05, F-06, F-07)
+- **Date:** 2026-12-10
+- **Task Assigned to AI:** Fix medium/low backend hardening findings covering PG `23505` conflicts, `X-Forwarded-For` rate-limit spoofing, full-file validation, read-time SHA-256 verification, and production config guards.
+- **What the AI Generated:** Initial code always called `app.set('trust proxy', 1)`, had unbounded in-memory rate-limit `Map`s, scanned only `8192` bytes for NUL in `.txt`, checked only `PK\x03\x04` for `.docx`/`.xlsx`, omitted `23505` error mapping, allowed `SameSite=None` with `Secure=false`, and served stored bytes without verifying `sha256_checksum` prior to `VIEW`/`DOWNLOAD` auditing.
+- **What Was Incorrect, Incomplete, or Risky:** Attackers could bypass IP throttling by rotating `X-Forwarded-For`, disguise arbitrary ZIPs as `.docx` or hide NUL bytes past offset 8192, trigger HTTP `500` on PG `23505` races, or get `VIEW`/`DOWNLOAD` audit events recorded for corrupted storage objects.
+- **What Was Changed and Why:** Mapped `23505` to `409` (`conflictHandling.test.ts`); defaulted `TRUST_PROXY=false`, added normalized per-email login throttling & bounded bucket eviction (`rateLimitHardening.test.ts`); added full-buffer fatal UTF-8 + ZIP Central Directory OOXML checks + pre-audit `timingSafeEqual` SHA-256 verification (`fileIntegrityAndValidation.test.ts`); and enforced production HTTPS/cookie validation (`configHardening.test.ts`).
+- **Related Git Commit:** `18cae8c`, `077a0be`, `df5de66`, `ccdc97a`
+
+---
+
+## Entry 11 — Frontend StrictMode Audit Dedupe, Blob Download Errors & Integrity Row Highlighting (F-08 & F-09)
+- **Date:** 2026-12-10
+- **Task Assigned to AI:** Resolve duplicate `VIEW` events in React `<StrictMode>`, handle revoked download `403` errors gracefully in the UI, highlight exact broken audit rows, and add automated frontend + `LOGIN`/`DELETE` audit regression tests.
+- **What the AI Generated:** `DocumentPreviewPage.tsx` fired raw un-coalesced `fetch(/view)` inside `useEffect`, raw `<a href=".../download">` links navigated users into raw `403` JSON when revoked, `AuditExplorerPage.tsx` colored all rows identically on chain failure, and `frontend/` had no automated test suite.
+- **What Was Incorrect, Incomplete, or Risky:** Development `<StrictMode>` double-mounts emitted two `VIEW` audit records per text preview, raw anchor downloads produced poor error UX after permission revocation, and tampered chain prefixes obscured `firstInvalidSeq`.
+- **What Was Changed and Why:** Coalesced back-to-back StrictMode loads (`loadDocumentPreview`), replaced download anchors with `downloadProtectedDocument()` surfacing `ApiError` via toasts, added `getEventIntegrityBadge()` per-seq highlighting, added `LOGIN`/`DELETE` assertions to `coreSecurity.test.ts`, and added `frontend/src/__tests__/appSecurity.test.tsx`.
+- **Related Git Commit:** `861674b`
