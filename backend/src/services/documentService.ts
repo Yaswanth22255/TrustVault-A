@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { Database, DocumentRow, SharePermission } from '../db/types.js';
 import type { StorageProvider } from '../storage/storageProvider.js';
 import { sha256Hex } from '../utils/crypto.js';
-import { ForbiddenError } from '../utils/errors.js';
+import { AppError, ForbiddenError } from '../utils/errors.js';
 import { validateUploadedFile } from '../utils/fileValidation.js';
 import { AuditService } from './auditService.js';
 import type { PublicUser } from './authService.js';
@@ -269,6 +269,23 @@ export class DocumentService {
   ): Promise<DocumentContentResult> {
     const authzCtx = await this.authz.authorizeDocument(user, documentId, mode);
     const buffer = await this.storage.getObjectBuffer(authzCtx.document.storage_key);
+
+    // Verify stored object SHA-256 integrity BEFORE auditing or serving bytes (F-07)
+    const computedChecksum = sha256Hex(buffer);
+    const expectedHex = Buffer.from(authzCtx.document.sha256_checksum, 'hex');
+    const actualHex = Buffer.from(computedChecksum, 'hex');
+    const checksumMatches =
+      expectedHex.length === 32 &&
+      actualHex.length === 32 &&
+      crypto.timingSafeEqual(expectedHex, actualHex);
+
+    if (!checksumMatches) {
+      throw new AppError(
+        500,
+        'INTEGRITY_CHECK_FAILED',
+        'Stored document failed SHA-256 integrity verification',
+      );
+    }
 
     // Re-verify live authorization inside the audit transaction to handle concurrent revocation races (G2)
     await this.db.withTransaction(async (tx) => {

@@ -64,17 +64,82 @@ function hasPrefix(buf: Buffer, bytes: number[]): boolean {
   return true;
 }
 
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
 function isLikelyPlainText(buf: Buffer): boolean {
   if (buf.length === 0) return false;
-  // Reject NUL bytes (binary executables, etc.)
-  for (let i = 0; i < Math.min(buf.length, 8192); i++) {
-    if (buf[i] === 0) return false;
-  }
   // Reject executable signatures even if given a .txt extension
   if (hasPrefix(buf, [0x4d, 0x5a]) || hasPrefix(buf, [0x7f, 0x45, 0x4c, 0x46])) {
     return false;
   }
+  // Reject NUL bytes anywhere in the complete payload (prevents hidden binary data past header)
+  if (buf.includes(0)) {
+    return false;
+  }
+  // Reject malformed UTF-8 sequences across the entire buffer
+  try {
+    utf8Decoder.decode(buf);
+  } catch {
+    return false;
+  }
   return true;
+}
+
+function listZipEntries(buf: Buffer): Set<string> | null {
+  // Locate End of Central Directory (PK\x05\x06) within the max ZIP comment tail (64 KiB + 22 bytes)
+  const minOffset = Math.max(0, buf.length - 65557);
+  let eocdOffset = -1;
+  for (let i = buf.length - 22; i >= minOffset; i--) {
+    if (buf[i] === 0x50 && buf[i + 1] === 0x4b && buf[i + 2] === 0x05 && buf[i + 3] === 0x06) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return null;
+
+  const totalEntries = buf.readUInt16LE(eocdOffset + 10);
+  const centralDirSize = buf.readUInt32LE(eocdOffset + 12);
+  const centralDirOffset = buf.readUInt32LE(eocdOffset + 16);
+
+  if (
+    totalEntries === 0 ||
+    totalEntries > 20_000 ||
+    centralDirOffset + centralDirSize > eocdOffset
+  ) {
+    return null;
+  }
+
+  const entries = new Set<string>();
+  let cursor = centralDirOffset;
+  const cdEnd = centralDirOffset + centralDirSize;
+
+  for (let i = 0; i < totalEntries; i++) {
+    if (cursor + 46 > cdEnd) return null;
+    if (buf.readUInt32LE(cursor) !== 0x02014b50) return null;
+
+    const nameLen = buf.readUInt16LE(cursor + 28);
+    const extraLen = buf.readUInt16LE(cursor + 30);
+    const commentLen = buf.readUInt16LE(cursor + 32);
+    const recordEnd = cursor + 46 + nameLen + extraLen + commentLen;
+    if (recordEnd > cdEnd) return null;
+
+    const entryName = buf.subarray(cursor + 46, cursor + 46 + nameLen).toString('utf8');
+    entries.add(entryName);
+    cursor = recordEnd;
+  }
+
+  return entries;
+}
+
+function isValidOoxmlArchive(buf: Buffer, ext: '.docx' | '.xlsx'): boolean {
+  const entries = listZipEntries(buf);
+  if (!entries || !entries.has('[Content_Types].xml')) {
+    return false;
+  }
+  if (ext === '.docx') {
+    return entries.has('word/document.xml');
+  }
+  return entries.has('xl/workbook.xml');
 }
 
 function detectMimeFromMagicBytes(buf: Buffer, ext: string): string | null {
@@ -95,10 +160,10 @@ function detectMimeFromMagicBytes(buf: Buffer, ext: string): string | null {
     return 'image/webp';
   }
   if (hasPrefix(buf, [0x50, 0x4b, 0x03, 0x04])) {
-    if (ext === '.docx') {
+    if (ext === '.docx' && isValidOoxmlArchive(buf, '.docx')) {
       return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     }
-    if (ext === '.xlsx') {
+    if (ext === '.xlsx' && isValidOoxmlArchive(buf, '.xlsx')) {
       return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     }
     return null;
