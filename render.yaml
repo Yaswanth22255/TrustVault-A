@@ -21,6 +21,10 @@ services:
         fromDatabase:
           name: trustvault-db
           property: connectionString
+      # Optional: set MIGRATION_DATABASE_URL (owner role) and assign trustvault_runtime role to DATABASE_URL
+      # for strict DDL vs runtime separation on audit_events.
+      - key: RUN_MIGRATIONS_ON_START
+        value: "true"
       - key: APP_ORIGIN
         sync: false
       - key: CORS_ALLOWED_ORIGINS

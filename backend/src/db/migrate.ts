@@ -44,12 +44,13 @@ export async function runMigrations(db: Database): Promise<string[]> {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
 if (isMain) {
   let db: Database;
-  if (config.databaseUrl) {
-    db = createPgDatabase(config.databaseUrl, config.databaseSsl);
+  const targetUrl = config.migrationDatabaseUrl ?? config.databaseUrl;
+  if (targetUrl) {
+    db = createPgDatabase(targetUrl, config.databaseSsl);
   } else if (config.nodeEnv !== 'production') {
     db = new PgliteDatabase(path.resolve('./.pglite_data'));
   } else {
-    console.error('ERROR: DATABASE_URL is required to run migrations in production.');
+    console.error('ERROR: MIGRATION_DATABASE_URL or DATABASE_URL is required to run migrations in production.');
     process.exit(1);
   }
   try {

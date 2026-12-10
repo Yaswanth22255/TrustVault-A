@@ -10,6 +10,20 @@ import { createStorageProvider } from './storage/createStorageProvider.js';
 import { logger } from './utils/logger.js';
 
 async function main(): Promise<void> {
+  if (config.migrationDatabaseUrl && config.runMigrationsOnStart) {
+    const migrationDb = createPgDatabase(config.migrationDatabaseUrl, config.databaseSsl);
+    try {
+      const applied = await runMigrations(migrationDb);
+      if (applied.length > 0) {
+        logger.info('Applied database migrations using MIGRATION_DATABASE_URL', {
+          migrations: applied,
+        });
+      }
+    } finally {
+      await migrationDb.close();
+    }
+  }
+
   let db: Database;
   if (config.databaseUrl) {
     db = createPgDatabase(config.databaseUrl, config.databaseSsl);
@@ -22,9 +36,12 @@ async function main(): Promise<void> {
   } else {
     throw new Error('DATABASE_URL is required in production');
   }
-  const applied = await runMigrations(db);
-  if (applied.length > 0) {
-    logger.info('Applied database migrations on startup', { migrations: applied });
+
+  if (!config.migrationDatabaseUrl && config.runMigrationsOnStart) {
+    const applied = await runMigrations(db);
+    if (applied.length > 0) {
+      logger.info('Applied database migrations on startup', { migrations: applied });
+    }
   }
 
   const seeded = await seedBootstrapAdmin(db);

@@ -27,6 +27,11 @@ const envSchema = z.object({
     .optional()
     .transform((v) => v === 'true'),
   DATABASE_URL: z.string().optional(),
+  MIGRATION_DATABASE_URL: z.string().optional(),
+  RUN_MIGRATIONS_ON_START: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v !== 'false'),
   DATABASE_SSL: z
     .enum(['true', 'false'])
     .optional()
@@ -59,6 +64,8 @@ export interface AppConfig {
   appOrigin: string;
   serveFrontend: boolean;
   databaseUrl: string | undefined;
+  migrationDatabaseUrl: string | undefined;
+  runMigrationsOnStart: boolean;
   databaseSsl: boolean;
   sessionTtlMs: number;
   cookieName: string;
@@ -113,6 +120,8 @@ export function loadConfig(overrides: Partial<Record<string, string | undefined>
     appOrigin: parsed.APP_ORIGIN,
     serveFrontend: parsed.SERVE_FRONTEND ?? parsed.NODE_ENV === 'production',
     databaseUrl: parsed.DATABASE_URL,
+    migrationDatabaseUrl: parsed.MIGRATION_DATABASE_URL || undefined,
+    runMigrationsOnStart: parsed.RUN_MIGRATIONS_ON_START ?? true,
     databaseSsl: parsed.DATABASE_SSL ?? false,
     sessionTtlMs: Math.round(parsed.SESSION_TTL_HOURS * 60 * 60 * 1000),
     cookieName: parsed.COOKIE_NAME,

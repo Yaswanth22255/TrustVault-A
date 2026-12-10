@@ -430,14 +430,57 @@ describe('TrustVault Security Gates (Auth, G1, G2, G3, G4, G5)', () => {
       expect(verifyRes.body.verification.valid).toBe(true);
     });
 
-    it('enforces database-level immutability triggers and detects out-of-band tampering', async () => {
-      // 1. Trigger must block UPDATE and DELETE at the PostgreSQL layer
+    it('enforces least-privilege trustvault_runtime role restrictions on audit_events', async () => {
+      await harness.db.withTransaction(async (tx) => {
+        await tx.query('SET LOCAL ROLE trustvault_runtime');
+
+        // Runtime role can read audit_events
+        const countRes = await tx.query<{ cnt: string }>('SELECT COUNT(*) AS cnt FROM audit_events');
+        expect(Number(countRes.rows[0].cnt)).toBeGreaterThan(0);
+
+        // Runtime role has INSERT privilege on audit_events (rolled back via savepoint to keep chain clean)
+        await tx.query('SAVEPOINT sp_insert');
+        const tailRes = await tx.query<{ seq: string; event_hash: string }>(
+          'SELECT seq, event_hash FROM audit_events ORDER BY seq DESC LIMIT 1',
+        );
+        await tx.query(
+          `INSERT INTO audit_events (seq, id, actor_id, action, document_id, target_user_id, created_at, metadata_json, previous_hash, event_hash)
+           VALUES ($1, $2, NULL, 'LOGIN', NULL, NULL, now(), '{}', $3, $4)`,
+          [
+            Number(tailRes.rows[0].seq) + 1,
+            crypto.randomUUID(),
+            tailRes.rows[0].event_hash,
+            'a'.repeat(64),
+          ],
+        );
+        await tx.query('ROLLBACK TO SAVEPOINT sp_insert');
+
+        // Runtime role must be denied UPDATE, DELETE, TRUNCATE, and DDL trigger alteration
+        for (const stmt of [
+          "UPDATE audit_events SET action = 'DELETE' WHERE seq = 1",
+          'DELETE FROM audit_events WHERE seq = 1',
+          'TRUNCATE TABLE audit_events',
+          'ALTER TABLE audit_events DISABLE TRIGGER ALL',
+        ]) {
+          await tx.query('SAVEPOINT sp_deny');
+          await expect(tx.query(stmt)).rejects.toThrow();
+          await tx.query('ROLLBACK TO SAVEPOINT sp_deny');
+        }
+      });
+    });
+
+    it('enforces database-level immutability triggers (UPDATE, DELETE, TRUNCATE) and detects out-of-band tampering', async () => {
+      // 1. Triggers must block UPDATE, DELETE, and TRUNCATE even for the table owner
       await expect(
         harness.db.query("UPDATE audit_events SET action = 'DELETE' WHERE seq = 1"),
       ).rejects.toThrow(/append-only/i);
 
       await expect(
         harness.db.query('DELETE FROM audit_events WHERE seq = 1'),
+      ).rejects.toThrow(/append-only/i);
+
+      await expect(
+        harness.db.query('TRUNCATE TABLE audit_events'),
       ).rejects.toThrow(/append-only/i);
 
       // 2. Simulate privileged DBA disabling trigger and mutating metadata

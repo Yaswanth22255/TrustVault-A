@@ -86,7 +86,9 @@ See [`.env.example`](./.env.example) for the complete template:
 | `PORT` | Backend HTTP port | `4000` |
 | `APP_ORIGIN` | Allowed frontend origin | `http://localhost:5173` |
 | `SERVE_FRONTEND` | Serve `frontend/dist` from backend | `false` (`true` in prod) |
-| `DATABASE_URL` | PostgreSQL connection URI | Required in prod |
+| `DATABASE_URL` | PostgreSQL runtime connection URI (use least-privilege `trustvault_runtime` login role in prod) | Required in prod |
+| `MIGRATION_DATABASE_URL` | Optional schema-owner PostgreSQL URI used solely for running migrations | Optional |
+| `RUN_MIGRATIONS_ON_START` | Run pending migrations on server startup (`false` if running migrations separately in CI) | `true` |
 | `DATABASE_SSL` | Enable SSL for managed Postgres | `false` (`true` in prod) |
 | `SESSION_TTL_HOURS` | Session expiration lifetime | `24` |
 | `COOKIE_NAME` | Session cookie name | `trustvault_session` |
@@ -136,13 +138,18 @@ Included deployment manifests:
 
 Production checklist:
 1. Provision managed PostgreSQL (`DATABASE_URL`, `DATABASE_SSL=true`).
-2. Provision a private S3/Cloudflare R2 bucket with **Block All Public Access** enabled (`STORAGE_PROVIDER=s3`).
-3. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, `APP_ORIGIN=https://<your-domain>`, and `CORS_ALLOWED_ORIGINS=https://<your-domain>`.
-4. Deploy container, verify `GET /api/health` returns `{"status":"ok","database":"connected"}`, and execute `TARGET_BASE_URL=https://<your-domain> npm run test:acceptance`.
+2. **Database Role Separation (Recommended for G5):** Run `npm run migrate` using the schema-owner `MIGRATION_DATABASE_URL` (creates `002_audit_immutability_and_roles.sql` triggers and `trustvault_runtime` role), then provision a non-owner login role inheriting `trustvault_runtime` for `DATABASE_URL`:
+   ```sql
+   CREATE ROLE trustvault_app LOGIN PASSWORD '<strong-secret>' IN ROLE trustvault_runtime;
+   ```
+   This guarantees the runtime app connection has `SELECT, INSERT` only on `audit_events` and cannot `UPDATE`, `DELETE`, `TRUNCATE`, or `ALTER TABLE ... DISABLE TRIGGER`.
+3. Provision a private S3/Cloudflare R2 bucket with **Block All Public Access** enabled (`STORAGE_PROVIDER=s3`).
+4. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, `APP_ORIGIN=https://<your-domain>`, and `CORS_ALLOWED_ORIGINS=https://<your-domain>`.
+5. Deploy container, verify `GET /api/health` returns `{"status":"ok","database":"connected"}`, and execute `TARGET_BASE_URL=https://<your-domain> npm run test:acceptance`.
 
 ---
 
 ## Security Architecture & Trust Assumptions
 
 - **Zero Client Trust:** Frontend UI hides unavailable actions for UX clarity, but backend services (`AuthorizationService`, `SharingService`, `DocumentService`) re-evaluate every capability against PostgreSQL on every request.
-- **Audit Chain Trust Boundary:** SHA-256 hash chaining combined with PostgreSQL `BEFORE UPDATE OR DELETE` triggers detects application-level and partial row tampering. As required by G5, note that a privileged database superuser with full DB credentials could drop triggers and rewrite the entire chain from `seq = 1` unless anchored externally (e.g., periodic root-hash notarization to external WORM storage).
+- **Audit Chain Trust Boundary:** SHA-256 hash chaining combined with PostgreSQL `BEFORE UPDATE OR DELETE` and `BEFORE TRUNCATE` triggers plus `trustvault_runtime` role separation prevents application-level tampering, runtime truncation, and trigger disabling. As required by G5, note that a privileged database superuser/owner with `MIGRATION_DATABASE_URL` or superuser credentials could still drop triggers and rewrite the entire chain from `seq = 1` unless anchored externally (e.g., periodic root-hash notarization to external WORM storage).
