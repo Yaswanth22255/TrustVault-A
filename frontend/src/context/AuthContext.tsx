@@ -21,9 +21,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     try {
-      const res = await apiRequest<{ user: User; csrfToken: string; expiresAt: string }>(
-        '/api/auth/me',
-      );
+      const res = await apiRequest<
+        | { authenticated: false; user: null }
+        | { authenticated: true; user: User; csrfToken: string; expiresAt: string }
+      >('/api/auth/session');
+      if (!res.authenticated) {
+        setUser(null);
+        setExpiresAt(null);
+        setCsrfToken(null);
+        return;
+      }
       setUser(res.user);
       setExpiresAt(res.expiresAt);
       setCsrfToken(res.csrfToken);

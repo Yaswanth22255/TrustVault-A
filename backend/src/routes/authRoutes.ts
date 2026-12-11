@@ -93,6 +93,29 @@ export function createAuthRouter(params: {
     }
   });
 
+  router.get('/session', async (req, res, next) => {
+    try {
+      const rawToken = req.cookies?.[cfg.cookieName] as string | undefined;
+      if (!rawToken) {
+        res.status(200).json({ authenticated: false, user: null });
+        return;
+      }
+      const context = await authService.authenticateToken(rawToken);
+      if (!context) {
+        res.status(200).json({ authenticated: false, user: null });
+        return;
+      }
+      res.status(200).json({
+        authenticated: true,
+        user: context.user,
+        csrfToken: context.csrfToken,
+        expiresAt: context.expiresAt,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/me', requireAuth, (req, res) => {
     res.status(200).json({
       user: req.auth!.user,

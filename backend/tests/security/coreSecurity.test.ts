@@ -109,10 +109,18 @@ describe('TrustVault Security Gates (Auth, G1, G2, G3, G4, G5)', () => {
     });
 
     it('invalidates session immediately on logout and blocks expired sessions', async () => {
+      const anonSession = await request(harness.app).get('/api/auth/session');
+      expect(anonSession.status).toBe(200);
+      expect(anonSession.body).toEqual({ authenticated: false, user: null });
+
       const tempUser = await registerAndLogin(harness.app, 'temp@trustvault.test', 'Temp User');
 
       const okMe = await tempUser.agent.get('/api/auth/me');
       expect(okMe.status).toBe(200);
+      const okSession = await tempUser.agent.get('/api/auth/session');
+      expect(okSession.status).toBe(200);
+      expect(okSession.body.authenticated).toBe(true);
+      expect(okSession.body.user.email).toBe('temp@trustvault.test');
 
       const logoutRes = await tempUser.agent
         .post('/api/auth/logout')
@@ -121,6 +129,9 @@ describe('TrustVault Security Gates (Auth, G1, G2, G3, G4, G5)', () => {
 
       const afterLogout = await tempUser.agent.get('/api/auth/me');
       expect(afterLogout.status).toBe(401);
+      const afterLogoutSession = await tempUser.agent.get('/api/auth/session');
+      expect(afterLogoutSession.status).toBe(200);
+      expect(afterLogoutSession.body).toEqual({ authenticated: false, user: null });
 
       // Simulate session expiration in DB
       const temp2 = await registerAndLogin(harness.app, 'exp@trustvault.test', 'Exp User');
@@ -130,6 +141,9 @@ describe('TrustVault Security Gates (Auth, G1, G2, G3, G4, G5)', () => {
       );
       const expiredRes = await temp2.agent.get('/api/auth/me');
       expect(expiredRes.status).toBe(401);
+      const expiredSession = await temp2.agent.get('/api/auth/session');
+      expect(expiredSession.status).toBe(200);
+      expect(expiredSession.body).toEqual({ authenticated: false, user: null });
     });
 
     it('rejects dangerous file uploads (HTML/SVG/EXE disguised as safe types)', async () => {
