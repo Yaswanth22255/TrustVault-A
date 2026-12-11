@@ -10,6 +10,14 @@ interface PgErrorShape {
   message?: string;
 }
 
+function isMalformedJsonError(err: unknown): boolean {
+  if (!(err instanceof SyntaxError)) {
+    return false;
+  }
+  const bodyParserErr = err as SyntaxError & { status?: unknown; type?: unknown };
+  return bodyParserErr.status === 400 && bodyParserErr.type === 'entity.parse.failed';
+}
+
 function extractPgUniqueViolation(err: unknown): PgErrorShape | null {
   const candidates = [err, (err as { cause?: unknown } | null | undefined)?.cause];
   for (const candidate of candidates) {
@@ -82,6 +90,16 @@ export function errorMiddleware(
       error: {
         code: 'UPLOAD_ERROR',
         message: 'Invalid multipart file upload',
+      },
+    });
+    return;
+  }
+
+  if (isMalformedJsonError(err)) {
+    res.status(400).json({
+      error: {
+        code: 'INVALID_JSON',
+        message: 'Malformed JSON request body',
       },
     });
     return;
