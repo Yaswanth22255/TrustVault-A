@@ -62,8 +62,10 @@ const envSchema = z.object({
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   S3_FORCE_PATH_STYLE: z
-    .enum(['true', 'false'])
-    .optional()
+    .preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : typeof v === 'string' ? v.trim().toLowerCase() : v),
+      z.enum(['true', 'false']).optional(),
+    )
     .transform((v) => v === 'true'),
   BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
   BOOTSTRAP_ADMIN_PASSWORD: z.string().optional(),
@@ -103,6 +105,11 @@ export interface AppConfig {
   };
 }
 
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host === '0.0.0.0';
+}
+
 function parseStrictOrigin(rawOrigin: string, label: string, requireHttpsNonLocal: boolean): string {
   const trimmed = rawOrigin.trim();
   if (!trimmed || trimmed.includes('*')) {
@@ -124,10 +131,48 @@ function parseStrictOrigin(rawOrigin: string, label: string, requireHttpsNonLoca
     if (url.protocol !== 'https:') {
       throw new Error(`${label} must use https:// in production: ${trimmed}`);
     }
-    const host = url.hostname.toLowerCase();
-    if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]' || host === '0.0.0.0') {
+    if (isLoopbackHost(url.hostname)) {
       throw new Error(`${label} cannot point to localhost or loopback addresses in production: ${trimmed}`);
     }
+  }
+  return url.origin;
+}
+
+export function parseS3Endpoint(rawEndpoint: string | undefined, isProd: boolean): string {
+  const trimmed = rawEndpoint?.trim() ?? '';
+  if (!trimmed) {
+    throw new Error(
+      'S3_ENDPOINT is required when STORAGE_PROVIDER=s3 (e.g. https://s3.eu-central-003.backblazeb2.com)',
+    );
+  }
+  if (trimmed.includes('*') || /\s/.test(trimmed)) {
+    throw new Error('S3_ENDPOINT contains invalid characters or whitespace');
+  }
+  const normalized = trimmed.replace(/\/+$/, '');
+  let url: URL;
+  try {
+    url = new URL(normalized);
+  } catch {
+    throw new Error(`S3_ENDPOINT is not a valid URL (must include https:// scheme): ${trimmed}`);
+  }
+  if (url.username || url.password) {
+    throw new Error('S3_ENDPOINT must not contain embedded credentials');
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new Error(`S3_ENDPOINT must use https:// scheme: ${trimmed}`);
+  }
+  if (url.origin !== normalized) {
+    throw new Error(
+      `S3_ENDPOINT must be a clean base endpoint origin without path, query, or fragment: ${trimmed}`,
+    );
+  }
+  if (url.protocol !== 'https:') {
+    if (isProd || !isLoopbackHost(url.hostname)) {
+      throw new Error(`S3_ENDPOINT must use https:// scheme: ${trimmed}`);
+    }
+  }
+  if (isProd && isLoopbackHost(url.hostname)) {
+    throw new Error(`S3_ENDPOINT cannot point to localhost or loopback addresses in production: ${trimmed}`);
   }
   return url.origin;
 }
@@ -163,10 +208,26 @@ export function loadConfig(overrides: Partial<Record<string, string | undefined>
 
   const appOrigin = parseStrictOrigin(parsed.APP_ORIGIN, 'APP_ORIGIN', isProd);
 
+  let s3Bucket = parsed.S3_BUCKET?.trim() || undefined;
+  let s3Region = parsed.S3_REGION.trim();
+  let s3Endpoint = parsed.S3_ENDPOINT?.trim() || undefined;
+  let s3AccessKeyId = parsed.S3_ACCESS_KEY_ID?.trim() || undefined;
+  let s3SecretAccessKey = parsed.S3_SECRET_ACCESS_KEY?.trim() || undefined;
+
   if (parsed.STORAGE_PROVIDER === 's3') {
-    if (!parsed.S3_BUCKET || !parsed.S3_ACCESS_KEY_ID || !parsed.S3_SECRET_ACCESS_KEY) {
+    if (!s3Bucket || !s3AccessKeyId || !s3SecretAccessKey) {
       throw new Error(
         'S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY are required when STORAGE_PROVIDER=s3',
+      );
+    }
+    if (!s3Region) {
+      throw new Error('S3_REGION is required when STORAGE_PROVIDER=s3');
+    }
+    s3Endpoint = parseS3Endpoint(s3Endpoint, isProd);
+    const b2Match = /^s3\.([a-z0-9-]+)\.backblazeb2\.com$/i.exec(new URL(s3Endpoint).hostname);
+    if (b2Match && s3Region.toLowerCase() !== b2Match[1].toLowerCase()) {
+      throw new Error(
+        `S3_REGION (${s3Region}) must match Backblaze B2 endpoint region (${b2Match[1]})`,
       );
     }
   }
@@ -200,11 +261,11 @@ export function loadConfig(overrides: Partial<Record<string, string | undefined>
     storageLocalDir: path.resolve(parsed.STORAGE_LOCAL_DIR),
     maxUploadBytes: parsed.MAX_UPLOAD_BYTES,
     s3: {
-      bucket: parsed.S3_BUCKET,
-      region: parsed.S3_REGION,
-      endpoint: parsed.S3_ENDPOINT,
-      accessKeyId: parsed.S3_ACCESS_KEY_ID,
-      secretAccessKey: parsed.S3_SECRET_ACCESS_KEY,
+      bucket: s3Bucket,
+      region: s3Region,
+      endpoint: s3Endpoint,
+      accessKeyId: s3AccessKeyId,
+      secretAccessKey: s3SecretAccessKey,
       forcePathStyle: parsed.S3_FORCE_PATH_STYLE ?? false,
     },
     bootstrapAdmin: {

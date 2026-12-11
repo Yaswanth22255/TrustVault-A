@@ -9,7 +9,11 @@ const REDACTED_KEYS = new Set([
   'tokenHash',
   'csrf_secret',
   'csrfSecret',
+  'accessKeyId',
   'secretAccessKey',
+  'sessionToken',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
   'authorization',
   'cookie',
 ]);
